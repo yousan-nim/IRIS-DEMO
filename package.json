@@ -2,12 +2,15 @@
   "name": "iris-demo",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test src/lib/product-qa/*.test.ts",
+    "test:product-api": "node --env-file=.env.local scripts/test-product-api.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
