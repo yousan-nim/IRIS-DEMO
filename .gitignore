@@ -21,8 +21,10 @@
 # local and secret files
 .DS_Store
 *.pem
-.env*
+.env
+.env.*
 !.env.example
+/database.sql
 
 # debug
 npm-debug.log*
