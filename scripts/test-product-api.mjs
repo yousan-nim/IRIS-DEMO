@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { formatLiveTestResult } from "../src/lib/product-qa/live-test-output.ts";
 
 const requiredEnvironment = [
   "NEXT_PUBLIC_SUPABASE_URL",
@@ -106,7 +107,17 @@ async function askQuestion(accessToken, testCase, index) {
   const product = body.data.products.find((item) => item.sku === testCase.sku);
   assert.ok(product, `Question ${index + 1} did not return ${testCase.sku}.`);
   testCase.verify(product);
-  console.log(`Question ${index + 1}/5 passed (${testCase.sku}).`);
+  console.log(
+    `\n${formatLiveTestResult({
+      current: index + 1,
+      total: testCases.length,
+      question: testCase.question,
+      answer: body.data.answer,
+      product,
+      model: body.meta.model,
+      toolCalls: body.meta.toolCalls,
+    })}`,
+  );
 }
 
 let temporaryUserId;
