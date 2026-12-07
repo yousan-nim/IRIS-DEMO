@@ -10,7 +10,7 @@ security definer
 set search_path = ''
 as $$
     select 'ORD-'
-        || to_char(current_date, 'YYYYMMDD')
+        || to_char(timezone('Asia/Bangkok', now()), 'YYYYMMDD')
         || '-'
         || lpad(nextval('public.order_number_seq')::text, 8, '0')
 $$;

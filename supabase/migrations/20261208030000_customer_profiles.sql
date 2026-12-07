@@ -104,8 +104,8 @@ declare
     profile_name text;
 begin
     profile_name := coalesce(
-        nullif(btrim(new.raw_user_meta_data ->> 'full_name'), ''),
-        nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+        nullif(left(btrim(new.raw_user_meta_data ->> 'full_name'), 120), ''),
+        nullif(left(btrim(split_part(coalesce(new.email, ''), '@', 1)), 120), ''),
         'Customer'
     );
 
@@ -141,8 +141,8 @@ select
     auth_user.id,
     nullif(lower(btrim(auth_user.email)), ''),
     coalesce(
-        nullif(btrim(auth_user.raw_user_meta_data ->> 'full_name'), ''),
-        nullif(split_part(coalesce(auth_user.email, ''), '@', 1), ''),
+        nullif(left(btrim(auth_user.raw_user_meta_data ->> 'full_name'), 120), ''),
+        nullif(left(btrim(split_part(coalesce(auth_user.email, ''), '@', 1)), 120), ''),
         'Customer'
     ),
     nullif(btrim(auth_user.phone), '')
