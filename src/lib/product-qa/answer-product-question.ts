@@ -138,6 +138,7 @@ export async function answerProductQuestion(
         tool_choice: toolRounds === 0 ? "required" : "auto",
         parallel_tool_calls: false,
         max_output_tokens: 700,
+        include: ["reasoning.encrypted_content"],
         store: false,
       });
     } catch {

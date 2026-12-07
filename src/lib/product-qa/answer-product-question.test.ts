@@ -88,6 +88,7 @@ test("answerProductQuestion grounds its answer with strict product search result
 
   assert.equal(requests.length, 2);
   assert.equal(requests[0]?.store, false);
+  assert.deepEqual(requests[0]?.include, ["reasoning.encrypted_content"]);
   assert.equal(requests[0]?.tool_choice, "required");
   assert.equal(requests[1]?.tool_choice, "auto");
 
