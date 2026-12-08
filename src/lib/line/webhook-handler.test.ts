@@ -31,6 +31,27 @@ function webhookBody(webhookEventId = "01LINEPRODUCTQATEST00000001") {
   });
 }
 
+function webhookBodyForQuestions(questions: string[]) {
+  return JSON.stringify({
+    destination,
+    events: questions.map((text, index) => ({
+      type: "message",
+      replyToken: `reply-token-${index + 1}`,
+      source: { type: "user", userId: lineUserId },
+      timestamp: 1_796_688_000_000 + index,
+      mode: "active",
+      webhookEventId: `01LINEPRODUCTQATEST0000000${index + 1}`,
+      deliveryContext: { isRedelivery: false },
+      message: {
+        id: `line-message-${index + 1}`,
+        type: "text",
+        text,
+        quoteToken: `quote-token-${index + 1}`,
+      },
+    })),
+  });
+}
+
 function request(body: string, signature = "valid-signature") {
   return new Request("http://localhost/api/v1/line/webhook", {
     method: "POST",
@@ -143,6 +164,37 @@ test("webhook claims once and defers processing until the scheduled callback", a
 
   await scheduled[0]?.();
   assert.deepEqual(processedIds, ["01LINEPRODUCTQATEST00000001"]);
+});
+
+test("webhook leaves the exact product-card keyword to OA Manager", async () => {
+  const claimedQuestions: string[] = [];
+  const scheduled: Array<() => Promise<void>> = [];
+  const processedQuestions: string[] = [];
+  const response = await handleLineWebhookRequest(
+    request(
+      webhookBodyForQuestions([
+        "  ดูสินค้า  ",
+        "ขอดูสินค้าที่มีสต็อกหน่อย",
+      ]),
+    ),
+    dependencies({
+      claim: async (event) => {
+        claimedQuestions.push(event.question);
+        return true;
+      },
+      schedule: (task) => scheduled.push(task),
+      process: async (event) => {
+        processedQuestions.push(event.question);
+      },
+    }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(claimedQuestions, ["ขอดูสินค้าที่มีสต็อกหน่อย"]);
+  assert.equal(scheduled.length, 1);
+
+  await scheduled[0]?.();
+  assert.deepEqual(processedQuestions, ["ขอดูสินค้าที่มีสต็อกหน่อย"]);
 });
 
 test("webhook does not schedule a duplicate or expose persistence errors", async () => {

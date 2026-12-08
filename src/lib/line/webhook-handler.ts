@@ -75,6 +75,11 @@ export async function handleLineWebhookRequest(
 
   try {
     for (const event of events) {
+      // LINE OA Manager handles this exact keyword with the product carousel.
+      if (event.question.trim() === "ดูสินค้า") {
+        continue;
+      }
+
       const shouldProcess = await dependencies.claim(event);
       if (shouldProcess) {
         dependencies.schedule(() => dependencies.process(event));
