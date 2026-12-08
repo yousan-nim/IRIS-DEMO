@@ -6,14 +6,12 @@ do $$
 begin
     if to_regclass('public.line_carts') is null
        or to_regclass('public.line_cart_items') is null
-       or to_regprocedure('public.add_line_cart_item(text,text,integer)') is null then
+       or to_regclass('public.line_cart_mutations') is null
+       or to_regprocedure('public.add_line_cart_item_once(text,text,text,integer)') is null then
         raise exception 'LINE cart schema is incomplete';
     end if;
 end
 $$;
-
-insert into public.line_accounts (line_user_id)
-values ('U33333333333333333333333333333333');
 
 insert into public.products (
     sku,
@@ -34,8 +32,19 @@ do $$
 declare
     result record;
 begin
+    perform public.claim_line_product_question(
+        '01LINECARTTEST000000000000000001',
+        'U11111111111111111111111111111111',
+        'U33333333333333333333333333333333',
+        'line-cart-message-1',
+        'ใส่ตะกร้า IRIS-CART-TEST',
+        '2026-12-08T00:00:00Z',
+        false
+    );
+
     select * into result
-    from public.add_line_cart_item(
+    from public.add_line_cart_item_once(
+        '01LINECARTTEST000000000000000001',
         'U33333333333333333333333333333333',
         'IRIS-CART-TEST',
         1
@@ -50,7 +59,33 @@ begin
     end if;
 
     select * into result
-    from public.add_line_cart_item(
+    from public.add_line_cart_item_once(
+        '01LINECARTTEST000000000000000001',
+        'U33333333333333333333333333333333',
+        'IRIS-CART-TEST',
+        1
+    );
+
+    if result.outcome <> 'ADDED'
+       or result.item_quantity_cartons <> 1
+       or (select quantity_cartons from public.line_cart_items) <> 1
+       or (select count(*) from public.line_cart_mutations) <> 1 then
+        raise exception 'duplicate webhook event mutated the cart twice: %', row_to_json(result);
+    end if;
+
+    perform public.claim_line_product_question(
+        '01LINECARTTEST000000000000000002',
+        'U11111111111111111111111111111111',
+        'U33333333333333333333333333333333',
+        'line-cart-message-2',
+        'ใส่ตะกร้า IRIS-CART-TEST',
+        '2026-12-08T00:00:01Z',
+        false
+    );
+
+    select * into result
+    from public.add_line_cart_item_once(
+        '01LINECARTTEST000000000000000002',
         'U33333333333333333333333333333333',
         'iris-cart-test',
         1
@@ -68,8 +103,19 @@ begin
         raise exception 'LINE account must have one active cart and one cart item';
     end if;
 
+    perform public.claim_line_product_question(
+        '01LINECARTTEST000000000000000003',
+        'U11111111111111111111111111111111',
+        'U33333333333333333333333333333333',
+        'line-cart-message-3',
+        'ใส่ตะกร้า IRIS-CART-TEST',
+        '2026-12-08T00:00:02Z',
+        false
+    );
+
     select * into result
-    from public.add_line_cart_item(
+    from public.add_line_cart_item_once(
+        '01LINECARTTEST000000000000000003',
         'U33333333333333333333333333333333',
         'IRIS-CART-TEST',
         1
@@ -83,8 +129,19 @@ begin
         raise exception 'failed stock check changed the cart item';
     end if;
 
+    perform public.claim_line_product_question(
+        '01LINECARTTEST000000000000000004',
+        'U11111111111111111111111111111111',
+        'U33333333333333333333333333333333',
+        'line-cart-message-4',
+        'ใส่ตะกร้า IRIS-CART-EMPTY',
+        '2026-12-08T00:00:03Z',
+        false
+    );
+
     select * into result
-    from public.add_line_cart_item(
+    from public.add_line_cart_item_once(
+        '01LINECARTTEST000000000000000004',
         'U33333333333333333333333333333333',
         'IRIS-CART-EMPTY',
         1
@@ -100,8 +157,19 @@ begin
         raise exception 'out-of-stock product mutated the cart';
     end if;
 
+    perform public.claim_line_product_question(
+        '01LINECARTTEST000000000000000005',
+        'U11111111111111111111111111111111',
+        'U33333333333333333333333333333333',
+        'line-cart-message-5',
+        'ใส่ตะกร้า IRIS-CART-OFF',
+        '2026-12-08T00:00:04Z',
+        false
+    );
+
     select * into result
-    from public.add_line_cart_item(
+    from public.add_line_cart_item_once(
+        '01LINECARTTEST000000000000000005',
         'U33333333333333333333333333333333',
         'IRIS-CART-OFF',
         1
@@ -139,20 +207,26 @@ begin
     if has_table_privilege('anon', 'public.line_carts', 'select')
        or has_table_privilege('authenticated', 'public.line_carts', 'select')
        or has_table_privilege('anon', 'public.line_cart_items', 'select')
-       or has_table_privilege('authenticated', 'public.line_cart_items', 'select') then
+       or has_table_privilege('authenticated', 'public.line_cart_items', 'select')
+       or has_table_privilege('anon', 'public.line_cart_mutations', 'select')
+       or has_table_privilege('authenticated', 'public.line_cart_mutations', 'select') then
         raise exception 'LINE cart tables must be server-only';
     end if;
 
     if has_function_privilege(
         'anon',
-        'public.add_line_cart_item(text,text,integer)',
+        'public.add_line_cart_item_once(text,text,text,integer)',
         'execute'
     ) or has_function_privilege(
         'authenticated',
+        'public.add_line_cart_item_once(text,text,text,integer)',
+        'execute'
+    ) or has_function_privilege(
+        'service_role',
         'public.add_line_cart_item(text,text,integer)',
         'execute'
     ) then
-        raise exception 'LINE cart RPC must be server-only';
+        raise exception 'LINE cart RPC privileges are too broad';
     end if;
 end
 $$;

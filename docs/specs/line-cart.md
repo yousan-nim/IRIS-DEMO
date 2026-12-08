@@ -18,8 +18,8 @@ that accepts a caller-supplied LINE user ID.
 - A LINE account has at most one active cart.
 - Adding to a cart does not reserve or decrement product stock. Stock is checked
   again when an order is confirmed.
-- The existing webhook event claim remains the idempotency boundary, so the same
-  `webhookEventId` cannot mutate a cart twice.
+- The existing webhook claim prevents concurrent workers, and a database
+  mutation record makes the cart change idempotent across failed-event retries.
 
 ## Tech Stack
 
@@ -79,17 +79,26 @@ There is no additional public cart endpoint in this increment.
   current product price; the existing order workflow snapshots price at order
   creation.
 
-### `add_line_cart_item`
+### `line_cart_mutations`
+
+- Uses `webhook_event_id` as its primary key and audit/idempotency key.
+- Stores the first cart RPC outcome so a retry returns the same result without
+  applying the quantity change again.
+- References the verified LINE account and claimed webhook event.
+
+### `add_line_cart_item_once`
 
 A server-only, security-definer RPC that:
 
-1. Validates bounded LINE user ID, SKU, and quantity inputs.
-2. Finds the LINE account already created by the webhook claim.
-3. Locks and validates the active product and current stock.
-4. Creates or reuses the user's active cart under a database uniqueness guard.
-5. Locks the cart, increments the product quantity, and rejects quantities above
+1. Validates bounded webhook event ID, LINE user ID, SKU, and quantity inputs.
+2. Verifies that the claimed event belongs to the supplied LINE user.
+3. Serializes calls for the same webhook event and returns its saved outcome when
+   it has already run.
+4. Locks and validates the active product and current stock.
+5. Creates or reuses the user's active cart under a database uniqueness guard.
+6. Locks the cart, increments the product quantity, and rejects quantities above
    current stock.
-6. Returns a small typed result with outcome, product details, item quantity,
+7. Saves and returns a small typed result with outcome, product details, quantity,
    total cart quantity, and current cart total.
 
 The RPC and both tables are available to `service_role` only. `anon` and
@@ -111,7 +120,8 @@ The RPC and both tables are available to `service_role` only. `anon` and
 - `src/lib/line/process-product-question.ts` — cart command routing and LINE
   reply formatting before the existing LLM path.
 - `src/lib/line/runtime.ts` — server-only Supabase RPC wiring.
-- `supabase/migrations/*_line_carts.sql` — schema and atomic add-item RPC.
+- `supabase/migrations/*_line_cart*.sql` — schema, atomic add-item RPC, and
+  webhook-level mutation idempotency.
 - `supabase/tests/line_carts.sql` — transaction-based database behavior tests.
 
 ## Testing Strategy
@@ -122,8 +132,8 @@ The RPC and both tables are available to `service_role` only. `anon` and
 - Unit-test added, unavailable, insufficient-stock, and unexpected-error replies.
 - SQL-test one active cart, quantity increment, totals, stock limits, inactive
   products, unchanged inventory, and role grants.
-- Retain the existing duplicate webhook claim test as end-to-end idempotency
-  coverage for cart mutations.
+- SQL-test that calling the cart RPC twice with the same `webhookEventId` returns
+  the saved result and increments quantity only once.
 
 ## Security Boundaries
 
@@ -139,7 +149,8 @@ The RPC and both tables are available to `service_role` only. `anon` and
 
 - `ใส่ตะกร้า IRIS-WATER-001` adds one carton for the verified LINE user.
 - A second distinct button event increments the same item in the same active cart.
-- A redelivery of the same webhook event cannot add a second carton.
+- A retry or redelivery of the same webhook event cannot add a second carton,
+  including when the first LINE reply failed after the database committed.
 - Inactive, missing, or insufficient-stock products do not mutate the cart.
 - A cart command never invokes OpenAI.
 - Inventory remains unchanged until the existing order-confirmation workflow.

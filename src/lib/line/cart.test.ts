@@ -52,14 +52,16 @@ test("addLineCartItem calls the server RPC and validates an added result", async
       };
     },
     {
+      webhookEventId: "01LINEPRODUCTQATEST00000001",
       lineUserId: "U22222222222222222222222222222222",
       sku: "IRIS-WATER-001",
       quantityCartons: 1,
     },
   );
 
-  assert.equal(rpcName, "add_line_cart_item");
+  assert.equal(rpcName, "add_line_cart_item_once");
   assert.deepEqual(rpcArguments, {
+    p_webhook_event_id: "01LINEPRODUCTQATEST00000001",
     p_line_user_id: "U22222222222222222222222222222222",
     p_sku: "IRIS-WATER-001",
     p_quantity_cartons: 1,
@@ -92,6 +94,7 @@ test("addLineCartItem maps unavailable and insufficient-stock outcomes", async (
       error: null,
     }),
     {
+      webhookEventId: "01LINEPRODUCTQATEST00000001",
       lineUserId: "U22222222222222222222222222222222",
       sku: "IRIS-OFF-001",
       quantityCartons: 1,
@@ -114,6 +117,7 @@ test("addLineCartItem maps unavailable and insufficient-stock outcomes", async (
       error: null,
     }),
     {
+      webhookEventId: "01LINEPRODUCTQATEST00000002",
       lineUserId: "U22222222222222222222222222222222",
       sku: "IRIS-JUICE-001",
       quantityCartons: 1,
@@ -136,6 +140,7 @@ test("addLineCartItem hides provider errors and rejects malformed rows", async (
     addLineCartItem(
       async () => ({ data: null, error: { message: "private database detail" } }),
       {
+        webhookEventId: "01LINEPRODUCTQATEST00000001",
         lineUserId: "U22222222222222222222222222222222",
         sku: "IRIS-WATER-001",
         quantityCartons: 1,
@@ -161,6 +166,7 @@ test("addLineCartItem hides provider errors and rejects malformed rows", async (
         error: null,
       }),
       {
+        webhookEventId: "01LINEPRODUCTQATEST00000001",
         lineUserId: "U22222222222222222222222222222222",
         sku: "IRIS-WATER-001",
         quantityCartons: 1,

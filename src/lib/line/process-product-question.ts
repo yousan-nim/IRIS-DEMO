@@ -131,6 +131,7 @@ async function buildResult(
   if (cartCommand) {
     try {
       const result = await dependencies.addToCart({
+        webhookEventId: event.webhookEventId,
         lineUserId: event.lineUserId,
         ...cartCommand,
       });

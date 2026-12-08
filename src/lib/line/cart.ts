@@ -38,6 +38,7 @@ export type LineCartResult =
     };
 
 export type AddLineCartItemInput = {
+  webhookEventId: string;
   lineUserId: string;
   sku: string;
   quantityCartons: number;
@@ -126,6 +127,9 @@ export async function addLineCartItem(
   input: AddLineCartItemInput,
 ): Promise<LineCartResult> {
   if (
+    typeof input.webhookEventId !== "string" ||
+    input.webhookEventId.length < 1 ||
+    input.webhookEventId.length > 64 ||
     !LINE_USER_ID_PATTERN.test(input.lineUserId) ||
     !isSku(input.sku) ||
     !Number.isSafeInteger(input.quantityCartons) ||
@@ -137,7 +141,8 @@ export async function addLineCartItem(
 
   let result: Awaited<ReturnType<RpcInvoker>>;
   try {
-    result = await rpc("add_line_cart_item", {
+    result = await rpc("add_line_cart_item_once", {
+      p_webhook_event_id: input.webhookEventId,
       p_line_user_id: input.lineUserId,
       p_sku: input.sku,
       p_quantity_cartons: input.quantityCartons,

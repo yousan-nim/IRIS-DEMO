@@ -55,6 +55,7 @@ test("worker adds an exact cart command without calling the LLM", async () => {
   };
   const cartInputs: Array<{
     lineUserId: string;
+    webhookEventId: string;
     sku: string;
     quantityCartons: number;
   }> = [];
@@ -93,6 +94,7 @@ test("worker adds an exact cart command without calling the LLM", async () => {
   assert.deepEqual(cartInputs, [
     {
       lineUserId: event.lineUserId,
+      webhookEventId: event.webhookEventId,
       sku: "IRIS-WATER-001",
       quantityCartons: 1,
     },
