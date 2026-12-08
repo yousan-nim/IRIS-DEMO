@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { answerProductQuestion } from "../product-qa/answer-product-question.ts";
 import { createRateLimiter } from "../product-qa/rate-limit.ts";
 import type { RpcInvoker } from "../product-qa/search-products.ts";
+import { addLineCartItem } from "./cart.ts";
 import { createLineReply } from "./client.ts";
 import { processLineProductQuestion } from "./process-product-question.ts";
 import {
@@ -53,6 +54,7 @@ export function createLineWebhookRuntime(
       processLineProductQuestion(event, {
         rateLimiter: lineRateLimiter,
         rpc,
+        addToCart: (input) => addLineCartItem(rpc, input),
         answer: answerProductQuestion,
         reply,
         complete: repository.complete,

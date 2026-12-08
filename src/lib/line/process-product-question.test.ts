@@ -25,6 +25,15 @@ function dependencies(
   return {
     rateLimiter: { consume: () => true },
     rpc: async () => ({ data: [], error: null }),
+    addToCart: async () => ({
+      outcome: "ADDED",
+      cartId: "40000000-0000-4000-8000-000000000001",
+      sku: "IRIS-WATER-001",
+      productName: "น้ำแร่ธรรมชาติ",
+      itemQuantityCartons: 1,
+      cartQuantityCartons: 1,
+      cartTotalThb: 180,
+    }),
     answer: async () => ({
       answer: "ชาเขียวราคา 420 บาทต่อลัง",
       products: [],
@@ -38,6 +47,146 @@ function dependencies(
     ...overrides,
   };
 }
+
+test("worker adds an exact cart command without calling the LLM", async () => {
+  const cartEvent = {
+    ...event,
+    question: "ใส่ตะกร้า IRIS-WATER-001",
+  };
+  const cartInputs: Array<{
+    lineUserId: string;
+    sku: string;
+    quantityCartons: number;
+  }> = [];
+  let answerCalls = 0;
+  let replyText = "";
+  let completed: LineProcessingResult | undefined;
+
+  await processLineProductQuestion(
+    cartEvent,
+    dependencies({
+      addToCart: async (input) => {
+        cartInputs.push(input);
+        return {
+          outcome: "ADDED",
+          cartId: "40000000-0000-4000-8000-000000000001",
+          sku: "IRIS-WATER-001",
+          productName: "น้ำแร่ธรรมชาติ",
+          itemQuantityCartons: 2,
+          cartQuantityCartons: 3,
+          cartTotalThb: 600,
+        };
+      },
+      answer: async () => {
+        answerCalls += 1;
+        throw new Error("LLM must not run for a cart command");
+      },
+      reply: async (_token, text) => {
+        replyText = text;
+      },
+      complete: async (_eventId, result) => {
+        completed = result;
+      },
+    }),
+  );
+
+  assert.deepEqual(cartInputs, [
+    {
+      lineUserId: event.lineUserId,
+      sku: "IRIS-WATER-001",
+      quantityCartons: 1,
+    },
+  ]);
+  assert.equal(answerCalls, 0);
+  assert.equal(
+    replyText,
+    "เพิ่มน้ำแร่ธรรมชาติ 1 ลังลงตะกร้าแล้วครับ\n" +
+      "สินค้าในตะกร้า: 2 ลัง\n" +
+      "รวมทั้งตะกร้า: 3 ลัง\n" +
+      "ยอดรวมปัจจุบัน: 600 บาท",
+  );
+  assert.deepEqual(completed, {
+    answerText: replyText,
+    responseId: null,
+    model: null,
+    toolCalls: null,
+    errorCode: null,
+  });
+});
+
+test("worker returns business messages when a cart product cannot be added", async () => {
+  const cartEvent = {
+    ...event,
+    question: "ใส่ตะกร้า IRIS-JUICE-001",
+  };
+  const replies: string[] = [];
+  const errorCodes: Array<string | null> = [];
+
+  for (const result of [
+    {
+      outcome: "PRODUCT_UNAVAILABLE" as const,
+      sku: "IRIS-JUICE-001",
+    },
+    {
+      outcome: "INSUFFICIENT_STOCK" as const,
+      sku: "IRIS-JUICE-001",
+      productName: "น้ำส้ม",
+    },
+  ]) {
+    await processLineProductQuestion(
+      cartEvent,
+      dependencies({
+        addToCart: async () => result,
+        reply: async (_token, text) => {
+          replies.push(text);
+        },
+        complete: async (_eventId, processingResult) => {
+          errorCodes.push(processingResult.errorCode);
+        },
+      }),
+    );
+  }
+
+  assert.match(replies[0] ?? "", /ไม่พบสินค้านี้หรือสินค้าปิดขาย/);
+  assert.match(replies[1] ?? "", /น้ำส้ม.*สต็อกไม่เพียงพอ/);
+  assert.deepEqual(errorCodes, [
+    "PRODUCT_UNAVAILABLE",
+    "INSUFFICIENT_STOCK",
+  ]);
+});
+
+test("worker does not fall through to the LLM when a cart update fails", async () => {
+  const cartEvent = {
+    ...event,
+    question: "ใส่ตะกร้า IRIS-WATER-001",
+  };
+  let answerCalls = 0;
+  let replyText = "";
+  let errorCode: string | null | undefined;
+
+  await processLineProductQuestion(
+    cartEvent,
+    dependencies({
+      addToCart: async () => {
+        throw new Error("private database detail");
+      },
+      answer: async () => {
+        answerCalls += 1;
+        throw new Error("LLM must not run after a cart failure");
+      },
+      reply: async (_token, text) => {
+        replyText = text;
+      },
+      complete: async (_eventId, result) => {
+        errorCode = result.errorCode;
+      },
+    }),
+  );
+
+  assert.equal(answerCalls, 0);
+  assert.match(replyText, /ไม่สามารถเพิ่มสินค้าลงตะกร้า/);
+  assert.equal(errorCode, "CART_UPDATE_FAILED");
+});
 
 test("worker replies with a bounded LLM answer and completes the event", async () => {
   const replies: Array<{ token: string; text: string }> = [];

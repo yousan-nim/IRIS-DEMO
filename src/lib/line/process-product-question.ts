@@ -7,17 +7,27 @@ import {
   ProductSearchError,
   type RpcInvoker,
 } from "../product-qa/search-products.ts";
+import {
+  parseAddToCartCommand,
+  type AddLineCartItemInput,
+  type LineCartResult,
+} from "./cart.ts";
 import type { LineProductQuestionEvent } from "./contracts.ts";
 
 const RATE_LIMITED_TEXT =
   "คุณส่งคำถามบ่อยเกินไป กรุณารอประมาณหนึ่งนาทีแล้วลองใหม่อีกครั้งครับ";
 const FALLBACK_TEXT =
   "ขออภัยครับ ขณะนี้ไม่สามารถตอบคำถามได้ กรุณาลองใหม่อีกครั้งในภายหลัง";
+const CART_FALLBACK_TEXT =
+  "ขออภัยครับ ขณะนี้ไม่สามารถเพิ่มสินค้าลงตะกร้าได้ กรุณาลองใหม่อีกครั้งในภายหลัง";
+const PRODUCT_UNAVAILABLE_TEXT =
+  "ขออภัยครับ ไม่พบสินค้านี้หรือสินค้าปิดขายแล้ว";
 
 type Answer = (
   question: string,
   rpc: RpcInvoker,
 ) => Promise<ProductQuestionAnswer>;
+type AddToCart = (input: AddLineCartItemInput) => Promise<LineCartResult>;
 
 export type LineProcessingResult = {
   answerText: string;
@@ -30,6 +40,7 @@ export type LineProcessingResult = {
 export type LineProcessingDependencies = {
   rateLimiter: RateLimiter;
   rpc: RpcInvoker;
+  addToCart: AddToCart;
   answer: Answer;
   reply: (replyToken: string, text: string) => Promise<void>;
   complete: (
@@ -62,6 +73,46 @@ function providerErrorCode(error: unknown): string {
   return "INTERNAL_ERROR";
 }
 
+function cartResultToProcessingResult(
+  result: LineCartResult,
+): LineProcessingResult {
+  if (result.outcome === "PRODUCT_UNAVAILABLE") {
+    return {
+      answerText: PRODUCT_UNAVAILABLE_TEXT,
+      responseId: null,
+      model: null,
+      toolCalls: null,
+      errorCode: "PRODUCT_UNAVAILABLE",
+    };
+  }
+
+  if (result.outcome === "INSUFFICIENT_STOCK") {
+    return {
+      answerText: `ขออภัยครับ ${result.productName} มีสต็อกไม่เพียงพอสำหรับจำนวนในตะกร้า`,
+      responseId: null,
+      model: null,
+      toolCalls: null,
+      errorCode: "INSUFFICIENT_STOCK",
+    };
+  }
+
+  const total = new Intl.NumberFormat("th-TH", {
+    maximumFractionDigits: 2,
+  }).format(result.cartTotalThb);
+  return {
+    answerText: toLineText(
+      `เพิ่ม${result.productName} 1 ลังลงตะกร้าแล้วครับ\n` +
+        `สินค้าในตะกร้า: ${result.itemQuantityCartons} ลัง\n` +
+        `รวมทั้งตะกร้า: ${result.cartQuantityCartons} ลัง\n` +
+        `ยอดรวมปัจจุบัน: ${total} บาท`,
+    ),
+    responseId: null,
+    model: null,
+    toolCalls: null,
+    errorCode: null,
+  };
+}
+
 async function buildResult(
   event: LineProductQuestionEvent,
   dependencies: LineProcessingDependencies,
@@ -74,6 +125,25 @@ async function buildResult(
       toolCalls: null,
       errorCode: "RATE_LIMITED",
     };
+  }
+
+  const cartCommand = parseAddToCartCommand(event.question);
+  if (cartCommand) {
+    try {
+      const result = await dependencies.addToCart({
+        lineUserId: event.lineUserId,
+        ...cartCommand,
+      });
+      return cartResultToProcessingResult(result);
+    } catch {
+      return {
+        answerText: CART_FALLBACK_TEXT,
+        responseId: null,
+        model: null,
+        toolCalls: null,
+        errorCode: "CART_UPDATE_FAILED",
+      };
+    }
   }
 
   try {
