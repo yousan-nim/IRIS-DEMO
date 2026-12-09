@@ -25,6 +25,7 @@ function dependencies(
   overrides: Partial<LineAuthHandlerDependencies> = {},
 ): LineAuthHandlerDependencies {
   return {
+    allowRequest: () => true,
     verifyIdToken: async () => ({ lineUserId, displayName: "IRIS User" }),
     ensureAccount: async () => "60000000-0000-4000-8000-000000000001",
     createSession: () => "signed-session-token",
@@ -32,6 +33,24 @@ function dependencies(
     ...overrides,
   };
 }
+
+test("LINE auth rate limits before reading or verifying credentials", async () => {
+  let verifyCalls = 0;
+  const response = await handleLineAuthRequest(
+    request({ idToken: rawIdToken }),
+    dependencies({
+      allowRequest: () => false,
+      verifyIdToken: async () => {
+        verifyCalls += 1;
+        return { lineUserId, displayName: null };
+      },
+    }),
+  );
+
+  assert.equal(response.status, 429);
+  assert.equal(await errorCode(response), "RATE_LIMITED");
+  assert.equal(verifyCalls, 0);
+});
 
 async function errorCode(response: Response): Promise<string> {
   const body = (await response.json()) as { error: { code: string } };

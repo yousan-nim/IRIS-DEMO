@@ -61,7 +61,7 @@ export async function verifyLineIdToken(
   }
 
   if (!response.ok) {
-    const code = response.status >= 400 && response.status < 500
+    const code = response.status >= 400 && response.status < 500 && response.status !== 429
       ? "INVALID_TOKEN"
       : "PROVIDER_UNAVAILABLE";
     throw new LineIdentityError(code);

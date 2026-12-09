@@ -4,6 +4,7 @@ import { lineSessionCookie } from "./session.ts";
 const MAX_AUTH_BODY_BYTES = 8 * 1_024;
 
 export type LineAuthHandlerDependencies = {
+  allowRequest: (request: Request) => boolean;
   verifyIdToken: (idToken: string) => Promise<LineIdentity>;
   ensureAccount: (lineUserId: string) => Promise<string>;
   createSession: (lineUserId: string) => string;
@@ -85,6 +86,10 @@ export async function handleLineAuthRequest(
 ): Promise<Response> {
   if (!isSameOrigin(request)) {
     return apiError(403, "FORBIDDEN", "ไม่อนุญาตให้เข้าสู่ระบบจากเว็บไซต์นี้");
+  }
+
+  if (!dependencies.allowRequest(request)) {
+    return apiError(429, "RATE_LIMITED", "ลองเข้าสู่ระบบใหม่อีกครั้งในอีกสักครู่");
   }
 
   const idToken = await readIdToken(request);

@@ -58,6 +58,19 @@ test("verifyLineIdToken distinguishes rejected tokens from provider failures", a
   );
 
   await assert.rejects(
+    verifyLineIdToken(
+      idToken,
+      channelId,
+      async () => Response.json({ error: "rate_limited" }, { status: 429 }),
+    ),
+    (error: unknown) => {
+      assert.ok(error instanceof LineIdentityError);
+      assert.equal(error.code, "PROVIDER_UNAVAILABLE");
+      return true;
+    },
+  );
+
+  await assert.rejects(
     verifyLineIdToken(idToken, channelId, async () => {
       throw new Error("private network detail");
     }),
