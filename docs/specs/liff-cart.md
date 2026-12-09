@@ -68,6 +68,8 @@ Request:
   LINE Login/LINE MINI App channel ID.
 - Validates the returned issuer, audience, expiry, and LINE user ID shape.
 - Never logs or stores the raw ID token.
+- Applies a best-effort per-instance limit of 20 authentication attempts per
+  source address per minute. Distributed limiting remains deferred.
 - Sets `iris_line_session` as `HttpOnly`, `SameSite=Lax`, and `Secure` in
   production. The cookie is scoped to `/api/v1/cart` and expires after one hour.
 
@@ -133,8 +135,9 @@ provider/database failures `500` with generic messages.
 - `ensure_line_account(text)` upserts the verified LINE user and updates
   `last_seen_at`.
 - `get_line_cart(text)` returns at most 100 items from that user's active cart.
-- `set_line_cart_item_quantity(text, text, integer)` locks the cart item and
-  product, sets an absolute quantity, or removes it when quantity is zero.
+- `set_line_cart_item_quantity(text, text, integer)` locks product, cart, then
+  item in the same order as webhook additions, sets an absolute quantity, or
+  removes it when quantity is zero.
 - Product availability and stock are checked atomically in PostgreSQL.
 - The RPCs are executable by `service_role` only. `anon` and `authenticated`
   receive no access to cart tables or these functions.
@@ -205,11 +208,13 @@ buttons, visible labels, loading skeletons, and explicit error/empty states.
 
 ## Tasks
 
-- [ ] Add and SQL-test server-only LIFF cart RPCs with rollback.
-- [ ] Add and unit-test LINE token verification and signed sessions.
-- [ ] Add and unit-test authenticated cart adapters and HTTP handlers.
-- [ ] Add the LIFF cart UI and configuration placeholders.
-- [ ] Run database, unit, type, lint, build, dependency, and browser checks.
+- [x] Add and SQL-test server-only LIFF cart RPCs with rollback.
+- [x] Add and unit-test LINE token verification and signed sessions.
+- [x] Add and unit-test authenticated cart adapters and HTTP handlers.
+- [x] Add the LIFF cart UI and configuration placeholders.
+- [x] Run database, unit, type, lint, build, dependency, and HTTP smoke checks.
+- [ ] Complete the live LINE login and visual browser check after a real LIFF ID
+  is configured and the browser host is available.
 
 ## Success Criteria
 
