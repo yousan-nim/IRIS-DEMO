@@ -8,6 +8,9 @@
   --border: #dfe3e8;
   --accent: #0f766e;
   --accent-soft: #e6f4f1;
+  --danger: #b42318;
+  --warning: #8a4b08;
+  --warning-soft: #fff4d6;
 }
 
 * {
