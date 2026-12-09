@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test src/lib/product-qa/*.test.ts src/lib/line/*.test.ts",
+    "test:unit": "node --test src/lib/product-qa/*.test.ts src/lib/line/*.test.ts src/lib/liff/*.test.ts",
     "test:product-api": "node --env-file=.env.local scripts/test-product-api.mjs"
   },
   "dependencies": {
