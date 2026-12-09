@@ -5,8 +5,6 @@ import {
 import { readLiffRuntimeConfig } from "@/lib/liff/runtime-config.ts";
 import { createLiffRuntime } from "@/lib/liff/runtime.ts";
 
-export const runtime = "nodejs";
-
 type RouteContext = {
   params: Promise<{ sku: string }>;
 };

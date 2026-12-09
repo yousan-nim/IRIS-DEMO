@@ -2,8 +2,6 @@ import { handleLineAuthRequest } from "@/lib/liff/auth-handler.ts";
 import { readLiffRuntimeConfig } from "@/lib/liff/runtime-config.ts";
 import { createLiffRuntime } from "@/lib/liff/runtime.ts";
 
-export const runtime = "nodejs";
-
 export async function POST(request: Request): Promise<Response> {
   try {
     const dependencies = createLiffRuntime(readLiffRuntimeConfig());
