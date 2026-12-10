@@ -1,6 +1,10 @@
 import type { LiffCart, LiffCartItem } from "./cart.ts";
+import type { LiffPlacedOrder } from "./checkout.ts";
 
 const SKU_PATTERN = /^IRIS-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ORDER_NUMBER_PATTERN = /^ORD-[0-9]{8}-[0-9]{8}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -91,4 +95,42 @@ export function parseLiffApiError(value: unknown): string | null {
     return null;
   }
   return value.error.message;
+}
+
+export function parsePlacedOrderApiResponse(value: unknown): LiffPlacedOrder {
+  if (!isRecord(value) || !isRecord(value.data)) {
+    throw new Error("Invalid order response.");
+  }
+
+  const order = value.data;
+  if (
+    Object.keys(order).length !== 6 ||
+    typeof order.orderId !== "string" ||
+    !UUID_PATTERN.test(order.orderId) ||
+    typeof order.orderNumber !== "string" ||
+    !ORDER_NUMBER_PATTERN.test(order.orderNumber) ||
+    order.status !== "confirmed" ||
+    order.paymentMethod !== "cod" ||
+    !isNonNegativeNumber(order.totalThb) ||
+    typeof order.placedAt !== "string"
+  ) {
+    throw new Error("Invalid order response.");
+  }
+
+  const placedAt = new Date(order.placedAt);
+  if (
+    !Number.isFinite(placedAt.getTime()) ||
+    placedAt.toISOString() !== order.placedAt
+  ) {
+    throw new Error("Invalid order response.");
+  }
+
+  return {
+    orderId: order.orderId,
+    orderNumber: order.orderNumber,
+    status: "confirmed",
+    paymentMethod: "cod",
+    totalThb: order.totalThb,
+    placedAt: order.placedAt,
+  };
 }

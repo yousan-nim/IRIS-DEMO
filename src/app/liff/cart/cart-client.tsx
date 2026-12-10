@@ -3,57 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import type { LiffCart } from "@/lib/liff/cart.ts";
 import {
-  parseCartApiResponse,
-  parseLiffApiError,
-} from "@/lib/liff/client-contracts.ts";
+  loadLiffCart,
+  publicApiError,
+  responseJson,
+} from "@/lib/liff/browser-api.ts";
+import {
+  authenticateLiff,
+  initializeLiff,
+} from "@/lib/liff/browser-auth.ts";
+import { parseCartApiResponse } from "@/lib/liff/client-contracts.ts";
 import { CartView } from "./cart-view.tsx";
-
-type LiffSdk = typeof import("@line/liff").default;
-
-let initializedLiff: { id: string; promise: Promise<LiffSdk> } | null = null;
-
-function initializeLiff(liffId: string): Promise<LiffSdk> {
-  if (initializedLiff?.id === liffId) {
-    return initializedLiff.promise;
-  }
-
-  const promise = import("@line/liff")
-    .then(async ({ default: liff }) => {
-      await liff.init({ liffId, withLoginOnExternalBrowser: true });
-      return liff;
-    })
-    .catch((error: unknown) => {
-      initializedLiff = null;
-      throw error;
-    });
-  initializedLiff = { id: liffId, promise };
-  return promise;
-}
-
-async function responseJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
-
-async function publicError(response: Response, fallback: string): Promise<Error> {
-  const message = parseLiffApiError(await responseJson(response));
-  return new Error(message ?? fallback);
-}
-
-async function loadCart(): Promise<LiffCart> {
-  const response = await fetch("/api/v1/cart", {
-    method: "GET",
-    credentials: "same-origin",
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    throw await publicError(response, "ไม่สามารถโหลดตะกร้าได้");
-  }
-  return parseCartApiResponse(await responseJson(response));
-}
 
 type CartClientProps = {
   liffId: string;
@@ -79,28 +38,11 @@ export function CartClient({ liffId }: CartClientProps) {
       }
 
       try {
-        const liff = await initializeLiff(liffId);
-        if (!liff.isLoggedIn()) {
-          liff.login({ redirectUri: window.location.href });
+        const liff = await authenticateLiff(liffId);
+        if (!liff) {
           return;
         }
-
-        const idToken = liff.getIDToken();
-        if (!idToken) {
-          throw new Error("กรุณาอนุญาตสิทธิ์ openid แล้วเปิดตะกร้าใหม่");
-        }
-
-        const authentication = await fetch("/api/v1/auth/line", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ idToken }),
-        });
-        if (!authentication.ok) {
-          throw await publicError(authentication, "ไม่สามารถเข้าสู่ระบบผ่าน LINE ได้");
-        }
-
-        const nextCart = await loadCart();
+        const nextCart = await loadLiffCart();
         if (active) {
           setCart(nextCart);
         }
@@ -136,7 +78,7 @@ export function CartClient({ liffId }: CartClientProps) {
           body: method === "PATCH" ? JSON.stringify({ quantityCartons }) : undefined,
         });
         if (!response.ok) {
-          throw await publicError(response, "ไม่สามารถแก้ไขตะกร้าได้");
+          throw await publicApiError(response, "ไม่สามารถแก้ไขตะกร้าได้");
         }
         setCart(parseCartApiResponse(await responseJson(response)));
         setNotice(method === "DELETE" ? "ลบสินค้าออกจากตะกร้าแล้ว" : "อัปเดตจำนวนแล้ว");

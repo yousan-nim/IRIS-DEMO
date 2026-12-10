@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   parseCartApiResponse,
   parseLiffApiError,
+  parsePlacedOrderApiResponse,
 } from "./client-contracts.ts";
 
 test("parseCartApiResponse accepts the documented cart envelope", () => {
@@ -71,4 +72,47 @@ test("parseLiffApiError returns only a bounded public message", () => {
     parseLiffApiError({ error: { code: "INTERNAL", message: "x".repeat(501) } }),
     null,
   );
+});
+
+test("parsePlacedOrderApiResponse accepts the documented checkout envelope", () => {
+  assert.deepEqual(
+    parsePlacedOrderApiResponse({
+      data: {
+        orderId: "20000000-0000-4000-8000-000000000001",
+        orderNumber: "ORD-20261210-00000001",
+        status: "confirmed",
+        paymentMethod: "cod",
+        totalThb: 360,
+        placedAt: "2026-12-10T12:00:00.000Z",
+      },
+    }),
+    {
+      orderId: "20000000-0000-4000-8000-000000000001",
+      orderNumber: "ORD-20261210-00000001",
+      status: "confirmed",
+      paymentMethod: "cod",
+      totalThb: 360,
+      placedAt: "2026-12-10T12:00:00.000Z",
+    },
+  );
+});
+
+test("parsePlacedOrderApiResponse rejects malformed checkout results", () => {
+  for (const value of [
+    null,
+    { data: null },
+    { data: { orderId: "attacker" } },
+    {
+      data: {
+        orderId: "20000000-0000-4000-8000-000000000001",
+        orderNumber: "attacker-controlled",
+        status: "confirmed",
+        paymentMethod: "cod",
+        totalThb: 360,
+        placedAt: "2026-12-10T12:00:00.000Z",
+      },
+    },
+  ]) {
+    assert.throws(() => parsePlacedOrderApiResponse(value));
+  }
 });
