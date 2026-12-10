@@ -1,9 +1,11 @@
 "use client";
 
 import type { LiffCart } from "./cart.ts";
+import type { LiffCheckoutInput, LiffPlacedOrder } from "./checkout.ts";
 import {
   parseCartApiResponse,
   parseLiffApiError,
+  parsePlacedOrderApiResponse,
 } from "./client-contracts.ts";
 
 export async function responseJson(response: Response): Promise<unknown> {
@@ -32,4 +34,19 @@ export async function loadLiffCart(): Promise<LiffCart> {
     throw await publicApiError(response, "ไม่สามารถโหลดตะกร้าได้");
   }
   return parseCartApiResponse(await responseJson(response));
+}
+
+export async function submitLiffCheckout(
+  checkout: LiffCheckoutInput,
+): Promise<LiffPlacedOrder> {
+  const response = await fetch("/api/v1/orders", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(checkout),
+  });
+  if (!response.ok) {
+    throw await publicApiError(response, "ไม่สามารถสร้างคำสั่งซื้อได้");
+  }
+  return parsePlacedOrderApiResponse(await responseJson(response));
 }

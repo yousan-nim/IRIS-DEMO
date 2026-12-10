@@ -25,9 +25,12 @@ export function CartView({
   onClose,
 }: CartViewProps) {
   const isBusy = pendingSku !== null;
+  const canCheckout = cart.items.length > 0 && cart.items.every(
+    (item) => item.isAvailable && item.quantityCartons <= item.stockCartons,
+  );
 
   return (
-    <main className="mx-auto min-h-screen max-w-md bg-[var(--surface)] pb-48 sm:border-x sm:border-[var(--border)]">
+    <main className="mx-auto min-h-screen max-w-md bg-[var(--surface)] pb-64 sm:border-x sm:border-[var(--border)]">
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[color:var(--surface)]/95 px-5 py-4 backdrop-blur">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -104,7 +107,16 @@ export function CartView({
           </div>
           <span className="text-xs text-[var(--muted)]">ยังไม่รวมค่าจัดส่ง</span>
         </div>
-        <button type="button" onClick={onClose} className="mt-4 min-h-11 w-full bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+        {canCheckout ? (
+          <a href="/liff/checkout" className="mt-4 block min-h-11 w-full bg-[var(--accent)] px-4 py-3 text-center text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+            ดำเนินการชำระเงิน
+          </a>
+        ) : cart.items.length > 0 ? (
+          <button type="button" disabled className="mt-4 min-h-11 w-full bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white opacity-50">
+            กรุณาตรวจสอบสต็อกก่อน
+          </button>
+        ) : null}
+        <button type="button" onClick={onClose} className="mt-2 min-h-11 w-full border border-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
           เลือกสินค้าเพิ่ม
         </button>
       </footer>
