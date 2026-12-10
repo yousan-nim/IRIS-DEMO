@@ -82,8 +82,8 @@ test("worker adds an exact cart command without calling the LLM", async () => {
         answerCalls += 1;
         throw new Error("LLM must not run for a cart command");
       },
-      reply: async (_token, text) => {
-        replyText = text;
+      reply: async (_token, reply) => {
+        replyText = reply.text;
       },
       complete: async (_eventId, result) => {
         completed = result;
@@ -139,8 +139,8 @@ test("worker returns business messages when a cart product cannot be added", asy
       cartEvent,
       dependencies({
         addToCart: async () => result,
-        reply: async (_token, text) => {
-          replies.push(text);
+        reply: async (_token, reply) => {
+          replies.push(reply.text);
         },
         complete: async (_eventId, processingResult) => {
           errorCodes.push(processingResult.errorCode);
@@ -176,8 +176,8 @@ test("worker does not fall through to the LLM when a cart update fails", async (
         answerCalls += 1;
         throw new Error("LLM must not run after a cart failure");
       },
-      reply: async (_token, text) => {
-        replyText = text;
+      reply: async (_token, reply) => {
+        replyText = reply.text;
       },
       complete: async (_eventId, result) => {
         errorCode = result.errorCode;
@@ -205,8 +205,8 @@ test("worker replies with a bounded LLM answer and completes the event", async (
         model: "test-model",
         toolCalls: 2,
       }),
-      reply: async (token, text) => {
-        replies.push({ token, text });
+      reply: async (token, reply) => {
+        replies.push({ token, text: reply.text });
       },
       complete: async (_eventId, result) => {
         completions.push(result);
@@ -229,6 +229,70 @@ test("worker replies with a bounded LLM answer and completes the event", async (
   ]);
 });
 
+test("worker forwards grounded products to the LINE reply only", async () => {
+  const replies: Array<{
+    text: string;
+    productSkus: string[];
+  }> = [];
+  let completed: LineProcessingResult | undefined;
+
+  await processLineProductQuestion(
+    event,
+    dependencies({
+      answer: async () => ({
+        answer: "พบน้ำแร่ราคา 180 บาทต่อลัง",
+        products: [
+          {
+            id: 1,
+            sku: "IRIS-WATER-001",
+            name: "น้ำแร่ธรรมชาติ",
+            brand: "IRIS Pure",
+            category: "น้ำดื่ม",
+            description: null,
+            packageSize: "600 มล. ต่อขวด",
+            unitsPerCarton: 24,
+            ingredients: null,
+            allergenInformation: null,
+            storageInstructions: null,
+            countryOfOrigin: "ประเทศไทย",
+            pricePerCarton: 180,
+            stockCartons: 120,
+            stockCheckedAt: "2026-12-10T00:00:00.000Z",
+            imagePath: "products/iris-water-001.jpg",
+            isActive: true,
+          },
+        ],
+        responseId: "resp_flex",
+        model: "test-model",
+        toolCalls: 1,
+      }),
+      reply: async (_token, reply) => {
+        replies.push({
+          text: reply.text,
+          productSkus: reply.products.map((product) => product.sku),
+        });
+      },
+      complete: async (_eventId, result) => {
+        completed = result;
+      },
+    }),
+  );
+
+  assert.deepEqual(replies, [
+    {
+      text: "พบน้ำแร่ราคา 180 บาทต่อลัง",
+      productSkus: ["IRIS-WATER-001"],
+    },
+  ]);
+  assert.deepEqual(completed, {
+    answerText: "พบน้ำแร่ราคา 180 บาทต่อลัง",
+    responseId: "resp_flex",
+    model: "test-model",
+    toolCalls: 1,
+    errorCode: null,
+  });
+});
+
 test("worker answers a rate-limited user without calling the LLM", async () => {
   let answerCalls = 0;
   let completed: LineProcessingResult | undefined;
@@ -242,8 +306,8 @@ test("worker answers a rate-limited user without calling the LLM", async () => {
         answerCalls += 1;
         throw new Error("must not run");
       },
-      reply: async (_token, text) => {
-        replyText = text;
+      reply: async (_token, reply) => {
+        replyText = reply.text;
       },
       complete: async (_eventId, result) => {
         completed = result;
@@ -267,8 +331,8 @@ test("worker sends a generic fallback and completes an AI failure", async () => 
       answer: async () => {
         throw new AIProviderError();
       },
-      reply: async (_token, text) => {
-        replyText = text;
+      reply: async (_token, reply) => {
+        replyText = reply.text;
       },
       complete: async (_eventId, result) => {
         completed = result;

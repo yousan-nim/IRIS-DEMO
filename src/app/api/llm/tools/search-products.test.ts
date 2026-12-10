@@ -23,6 +23,8 @@ const databaseRow = {
   price_per_carton: 420,
   stock_cartons: 48,
   stock_checked_at: "2026-12-08T00:00:00.000Z",
+  image_path: "products/iris-tea-001.jpg",
+  is_active: true,
   relevance: 1,
 };
 
@@ -70,6 +72,8 @@ test("search_products tool validates arguments and maps RPC rows", async () => {
       pricePerCarton: 420,
       stockCartons: 48,
       stockCheckedAt: "2026-12-08T00:00:00.000Z",
+      imagePath: "products/iris-tea-001.jpg",
+      isActive: true,
     },
   ]);
 });
@@ -139,4 +143,26 @@ test("search_products tool hides database and row validation details", async () 
     ),
     ProductSearchError,
   );
+
+  for (const unsafeRow of [
+    { ...databaseRow, image_path: "../private/key.jpg" },
+    { ...databaseRow, image_path: "https://attacker.example/image.jpg" },
+    { ...databaseRow, is_active: false },
+  ]) {
+    const unsafeProduct = createSearchProductsTool(async () => ({
+      data: [unsafeRow],
+      error: null,
+    }));
+    await assert.rejects(
+      unsafeProduct.execute(
+        JSON.stringify({
+          query: null,
+          maxPriceThb: null,
+          inStockOnly: false,
+          limit: 5,
+        }),
+      ),
+      ProductSearchError,
+    );
+  }
 });

@@ -44,7 +44,9 @@ export function createLineWebhookRuntime(
   const messagingClient = new messagingApi.MessagingApiClient({
     channelAccessToken: config.channelAccessToken,
   });
-  const reply = createLineReply(messagingClient);
+  const reply = createLineReply(messagingClient, {
+    supabaseUrl: config.supabaseUrl,
+  });
 
   return {
     channelSecret: config.channelSecret,

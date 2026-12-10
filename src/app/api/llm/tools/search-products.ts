@@ -1,4 +1,5 @@
 import type OpenAI from "openai";
+import { isProductImagePath } from "../../../../lib/products/image-path.ts";
 import type { RpcInvoker } from "../../../../lib/supabase/rpc.ts";
 
 export type Product = {
@@ -17,6 +18,8 @@ export type Product = {
   pricePerCarton: number;
   stockCartons: number;
   stockCheckedAt: string;
+  imagePath: string | null;
+  isActive: boolean;
 };
 
 export type SearchProductsInput = {
@@ -159,7 +162,9 @@ function mapProductRow(value: unknown): Product {
     typeof value.price_per_carton !== "number" ||
     !Number.isFinite(value.price_per_carton) ||
     !Number.isInteger(value.stock_cartons) ||
-    typeof value.stock_checked_at !== "string"
+    typeof value.stock_checked_at !== "string" ||
+    !(value.image_path === null || isProductImagePath(value.image_path)) ||
+    value.is_active !== true
   ) {
     throw new ProductSearchError();
   }
@@ -180,6 +185,8 @@ function mapProductRow(value: unknown): Product {
     pricePerCarton: value.price_per_carton,
     stockCartons: value.stock_cartons as number,
     stockCheckedAt: value.stock_checked_at,
+    imagePath: value.image_path,
+    isActive: value.is_active,
   };
 }
 

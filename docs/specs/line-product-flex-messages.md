@@ -99,13 +99,13 @@ node --env-file=.env.local scripts/sync-product-images.mjs
 
 ## Tasks
 
-- [ ] Add migration, rollback, seed paths, and SQL tests.
-- [ ] Generate five product images and add an idempotent Storage sync script.
-- [ ] Extend the product-search tool contract with safe image metadata.
-- [ ] Build and test Flex bubble/carousel formatting.
-- [ ] Let the LINE worker choose Flex for grounded product results.
-- [ ] Migrate the configured database and upload/verify Storage objects.
-- [ ] Run the complete verification suite and review the final diff.
+- [x] Add migration, rollback, seed paths, and SQL tests.
+- [x] Generate five product images and add an idempotent Storage sync script.
+- [x] Extend the product-search tool contract with safe image metadata.
+- [x] Build and test Flex bubble/carousel formatting.
+- [x] Let the LINE worker choose Flex for grounded product results.
+- [x] Migrate the configured database and upload/verify Storage objects.
+- [x] Run the complete verification suite and review the final diff.
 
 ## Boundaries
 

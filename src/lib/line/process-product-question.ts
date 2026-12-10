@@ -2,7 +2,10 @@ import {
   AIProviderError,
   type ProductQuestionAnswer,
 } from "../../app/api/llm/factory.ts";
-import { ProductSearchError } from "../../app/api/llm/tools/search-products.ts";
+import {
+  ProductSearchError,
+  type Product,
+} from "../../app/api/llm/tools/search-products.ts";
 import type { RateLimiter } from "../product-qa/rate-limit.ts";
 import type { RpcInvoker } from "../supabase/rpc.ts";
 import {
@@ -11,6 +14,7 @@ import {
   type LineCartResult,
 } from "./cart.ts";
 import type { LineProductQuestionEvent } from "./contracts.ts";
+import type { ProductReply } from "./client.ts";
 
 const RATE_LIMITED_TEXT =
   "คุณส่งคำถามบ่อยเกินไป กรุณารอประมาณหนึ่งนาทีแล้วลองใหม่อีกครั้งครับ";
@@ -35,12 +39,16 @@ export type LineProcessingResult = {
   errorCode: string | null;
 };
 
+type LineBuildResult = LineProcessingResult & {
+  products: Product[];
+};
+
 export type LineProcessingDependencies = {
   rateLimiter: RateLimiter;
   rpc: RpcInvoker;
   addToCart: AddToCart;
   answer: Answer;
-  reply: (replyToken: string, text: string) => Promise<void>;
+  reply: (replyToken: string, reply: ProductReply) => Promise<void>;
   complete: (
     webhookEventId: string,
     result: LineProcessingResult,
@@ -73,7 +81,7 @@ function providerErrorCode(error: unknown): string {
 
 function cartResultToProcessingResult(
   result: LineCartResult,
-): LineProcessingResult {
+): LineBuildResult {
   if (result.outcome === "PRODUCT_UNAVAILABLE") {
     return {
       answerText: PRODUCT_UNAVAILABLE_TEXT,
@@ -81,6 +89,7 @@ function cartResultToProcessingResult(
       model: null,
       toolCalls: null,
       errorCode: "PRODUCT_UNAVAILABLE",
+      products: [],
     };
   }
 
@@ -91,6 +100,7 @@ function cartResultToProcessingResult(
       model: null,
       toolCalls: null,
       errorCode: "INSUFFICIENT_STOCK",
+      products: [],
     };
   }
 
@@ -108,13 +118,14 @@ function cartResultToProcessingResult(
     model: null,
     toolCalls: null,
     errorCode: null,
+    products: [],
   };
 }
 
 async function buildResult(
   event: LineProductQuestionEvent,
   dependencies: LineProcessingDependencies,
-): Promise<LineProcessingResult> {
+): Promise<LineBuildResult> {
   if (!dependencies.rateLimiter.consume(event.lineUserId)) {
     return {
       answerText: RATE_LIMITED_TEXT,
@@ -122,6 +133,7 @@ async function buildResult(
       model: null,
       toolCalls: null,
       errorCode: "RATE_LIMITED",
+      products: [],
     };
   }
 
@@ -141,6 +153,7 @@ async function buildResult(
         model: null,
         toolCalls: null,
         errorCode: "CART_UPDATE_FAILED",
+        products: [],
       };
     }
   }
@@ -153,6 +166,7 @@ async function buildResult(
       model: answer.model,
       toolCalls: answer.toolCalls,
       errorCode: null,
+      products: answer.products,
     };
   } catch (error) {
     return {
@@ -161,6 +175,7 @@ async function buildResult(
       model: null,
       toolCalls: null,
       errorCode: providerErrorCode(error),
+      products: [],
     };
   }
 }
@@ -181,10 +196,14 @@ export async function processLineProductQuestion(
   event: LineProductQuestionEvent,
   dependencies: LineProcessingDependencies,
 ): Promise<void> {
-  const result = await buildResult(event, dependencies);
+  const buildResultValue = await buildResult(event, dependencies);
+  const { products, ...result } = buildResultValue;
 
   try {
-    await dependencies.reply(event.replyToken, result.answerText);
+    await dependencies.reply(event.replyToken, {
+      text: result.answerText,
+      products,
+    });
   } catch {
     await recordFailure(event, "LINE_REPLY_FAILED", dependencies);
     return;

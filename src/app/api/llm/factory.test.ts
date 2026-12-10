@@ -19,6 +19,8 @@ const databaseRow = {
   price_per_carton: 420,
   stock_cartons: 48,
   stock_checked_at: "2026-12-08T00:00:00.000Z",
+  image_path: "products/iris-tea-001.jpg",
+  is_active: true,
 };
 
 function toolCallResponse(
