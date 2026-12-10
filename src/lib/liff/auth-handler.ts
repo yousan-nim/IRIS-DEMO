@@ -80,6 +80,20 @@ function sessionCookie(token: string, secure: boolean): string {
   return parts.join("; ");
 }
 
+function expiredLegacyCartCookie(secure: boolean): string {
+  const parts = [
+    `${lineSessionCookie.name}=`,
+    "Max-Age=0",
+    "Path=/api/v1/cart",
+    "HttpOnly",
+    "SameSite=Lax",
+  ];
+  if (secure) {
+    parts.push("Secure");
+  }
+  return parts.join("; ");
+}
+
 export async function handleLineAuthRequest(
   request: Request,
   dependencies: LineAuthHandlerDependencies,
@@ -115,14 +129,21 @@ export async function handleLineAuthRequest(
     return apiError(500, "LINE_AUTH_FAILED", "ไม่สามารถเข้าสู่ระบบผ่าน LINE ได้");
   }
 
+  const headers = new Headers({ "cache-control": "no-store" });
+  headers.append(
+    "set-cookie",
+    sessionCookie(token, dependencies.secureCookies),
+  );
+  headers.append(
+    "set-cookie",
+    expiredLegacyCartCookie(dependencies.secureCookies),
+  );
+
   return Response.json(
     { data: { authenticated: true } },
     {
       status: 200,
-      headers: {
-        "cache-control": "no-store",
-        "set-cookie": sessionCookie(token, dependencies.secureCookies),
-      },
+      headers,
     },
   );
 }

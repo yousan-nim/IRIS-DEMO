@@ -86,12 +86,17 @@ test("LINE auth verifies the raw token, touches the account, and sets a session"
   assert.equal(verifiedToken, rawIdToken);
   assert.equal(ensuredUser, lineUserId);
   assert.equal(sessionUser, lineUserId);
-  const cookie = response.headers.get("set-cookie") ?? "";
+  const cookies = response.headers.getSetCookie();
+  assert.equal(cookies.length, 2);
+  const cookie = cookies.find((value) => /Path=\/api\/v1(?:;|$)/.test(value)) ?? "";
+  const legacyCookie = cookies.find((value) => /Path=\/api\/v1\/cart/.test(value)) ?? "";
   assert.match(cookie, /^iris_line_session=signed-session-token;/);
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /Secure/);
   assert.match(cookie, /SameSite=Lax/);
   assert.match(cookie, /Path=\/api\/v1(?:;|$)/);
+  assert.match(legacyCookie, /^iris_line_session=;/);
+  assert.match(legacyCookie, /Max-Age=0/);
   assert.doesNotMatch(responseText, /header\.payload/);
 });
 
