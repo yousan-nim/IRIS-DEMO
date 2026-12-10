@@ -1,11 +1,11 @@
 import OpenAI from "openai";
 import { toResponseInputItems } from "openai/lib/responses/ResponseInputItems";
-import { ContractError, parseSearchProductsInput } from "./contracts.ts";
+import type { RpcInvoker } from "../../../lib/supabase/rpc.ts";
 import {
-  searchProducts,
+  createSearchProductsTool,
+  ToolArgumentsError,
   type Product,
-  type RpcInvoker,
-} from "./search-products.ts";
+} from "./tools/search-products.ts";
 
 const MAX_TOOL_ROUNDS = 3;
 const MAX_TOOL_CALLS_PER_ROUND = 3;
@@ -18,51 +18,17 @@ const INSTRUCTIONS = `คุณคือผู้ช่วยตอบคำถ�
 - หากไม่พบสินค้า ให้บอกว่าไม่พบข้อมูลที่ตรงคำถาม ห้ามสร้างชื่อ ราคา สต็อก ส่วนผสม หรือรายละเอียดขึ้นเอง
 - เรื่องสารก่อภูมิแพ้ให้ถ่ายทอดตามข้อมูลและแนะนำให้ตรวจฉลากสินค้าจริงเมื่อเหมาะสม ห้ามวินิจฉัยหรือให้คำแนะนำทางการแพทย์`;
 
-const PRODUCT_SEARCH_TOOL: OpenAI.Responses.FunctionTool = {
-  type: "function",
-  name: "search_products",
-  description:
-    "ค้นสินค้าที่เปิดขายอยู่ พร้อมรายละเอียด ราคา และสต็อกล่าสุด ใช้ null เมื่อไม่ต้องกรองข้อความหรือราคา",
-  strict: true,
-  parameters: {
-    type: "object",
-    properties: {
-      query: {
-        type: ["string", "null"],
-        maxLength: 100,
-        description: "คำค้นชื่อ SKU แบรนด์ หมวดหมู่ หรือรายละเอียดสินค้า หรือ null เพื่อดูทุกสินค้า",
-      },
-      maxPriceThb: {
-        type: ["number", "null"],
-        minimum: 0,
-        description: "ราคาสูงสุดต่อกล่อง/ลังเป็นบาท หรือ null เมื่อไม่จำกัดราคา",
-      },
-      inStockOnly: {
-        type: "boolean",
-        description: "true เมื่อต้องการเฉพาะสินค้าที่สต็อกมากกว่าศูนย์",
-      },
-      limit: {
-        type: "integer",
-        minimum: 1,
-        maximum: 10,
-        description: "จำนวนผลลัพธ์สูงสุด",
-      },
-    },
-    required: ["query", "maxPriceThb", "inStockOnly", "limit"],
-    additionalProperties: false,
-  },
-};
-
 type ModelResponse = Pick<
   OpenAI.Responses.Response,
   "id" | "output" | "output_text"
 >;
 
-type CreateResponse = (
+export type CreateResponse = (
   request: OpenAI.Responses.ResponseCreateParamsNonStreaming,
 ) => Promise<ModelResponse>;
 
-export type AnswerProductQuestionOptions = {
+export type LlmFactoryOptions = {
+  apiKey?: string;
   model?: string;
   createResponse?: CreateResponse;
 };
@@ -75,6 +41,13 @@ export type ProductQuestionAnswer = {
   toolCalls: number;
 };
 
+export type IrisLlm = {
+  answerProductQuestion: (
+    question: string,
+    rpc: RpcInvoker,
+  ) => Promise<ProductQuestionAnswer>;
+};
+
 export class AIProviderError extends Error {
   constructor() {
     super("AI response failed.");
@@ -82,8 +55,8 @@ export class AIProviderError extends Error {
   }
 }
 
-function createDefaultResponseCreator(): CreateResponse {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
+function createDefaultResponseCreator(apiKeyOverride?: string): CreateResponse {
+  const apiKey = apiKeyOverride?.trim() || process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
     throw new AIProviderError();
   }
@@ -92,34 +65,28 @@ function createDefaultResponseCreator(): CreateResponse {
   return (request) => client.responses.create(request);
 }
 
-function parseToolArguments(argumentsJson: string) {
-  try {
-    return parseSearchProductsInput(JSON.parse(argumentsJson) as unknown);
-  } catch (error) {
-    if (error instanceof SyntaxError || error instanceof ContractError) {
-      throw new AIProviderError();
-    }
-    throw error;
-  }
-}
-
-function addUniqueProducts(target: Map<number, Product>, products: Product[]): void {
+function addUniqueProducts(
+  target: Map<number, Product>,
+  products: Product[],
+): void {
   for (const product of products) {
     target.set(product.id, product);
   }
 }
 
-export async function answerProductQuestion(
+async function answerProductQuestion(
   question: string,
   rpc: RpcInvoker,
-  options: AnswerProductQuestionOptions = {},
+  options: LlmFactoryOptions,
 ): Promise<ProductQuestionAnswer> {
   const model = options.model?.trim() || process.env.OPENAI_MODEL?.trim();
   if (!model) {
     throw new AIProviderError();
   }
 
-  const createResponse = options.createResponse ?? createDefaultResponseCreator();
+  const createResponse =
+    options.createResponse ?? createDefaultResponseCreator(options.apiKey);
+  const searchProductsTool = createSearchProductsTool(rpc);
   const productsById = new Map<number, Product>();
   const input: OpenAI.Responses.ResponseInput = [
     { role: "user", content: question },
@@ -134,7 +101,7 @@ export async function answerProductQuestion(
         model,
         instructions: INSTRUCTIONS,
         input,
-        tools: [PRODUCT_SEARCH_TOOL],
+        tools: [searchProductsTool.definition],
         tool_choice: toolRounds === 0 ? "required" : "auto",
         parallel_tool_calls: false,
         max_output_tokens: 700,
@@ -182,12 +149,19 @@ export async function answerProductQuestion(
     input.push(...replayItems);
 
     for (const call of calls) {
-      if (call.name !== "search_products") {
+      if (call.name !== searchProductsTool.definition.name) {
         throw new AIProviderError();
       }
 
-      const searchInput = parseToolArguments(call.arguments);
-      const products = await searchProducts(rpc, searchInput);
+      let products: Product[];
+      try {
+        products = await searchProductsTool.execute(call.arguments);
+      } catch (error) {
+        if (error instanceof ToolArgumentsError) {
+          throw new AIProviderError();
+        }
+        throw error;
+      }
       addUniqueProducts(productsById, products);
       toolCalls += 1;
       input.push({
@@ -197,4 +171,11 @@ export async function answerProductQuestion(
       });
     }
   }
+}
+
+export function createLlm(options: LlmFactoryOptions = {}): IrisLlm {
+  return {
+    answerProductQuestion: (question, rpc) =>
+      answerProductQuestion(question, rpc, options),
+  };
 }

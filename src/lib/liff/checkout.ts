@@ -1,4 +1,4 @@
-import type { RpcInvoker } from "../product-qa/search-products.ts";
+import type { RpcInvoker } from "../supabase/rpc.ts";
 
 const LINE_USER_ID_PATTERN = /^U[0-9a-f]{32}$/;
 const UUID_PATTERN =

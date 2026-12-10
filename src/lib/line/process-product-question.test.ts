@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AIProviderError } from "../product-qa/answer-product-question.ts";
+import { AIProviderError } from "../../app/api/llm/factory.ts";
 import type { LineProductQuestionEvent } from "./contracts.ts";
 import {
   processLineProductQuestion,

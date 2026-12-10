@@ -1,12 +1,10 @@
 import {
   AIProviderError,
   type ProductQuestionAnswer,
-} from "../product-qa/answer-product-question.ts";
+} from "../../app/api/llm/factory.ts";
+import { ProductSearchError } from "../../app/api/llm/tools/search-products.ts";
 import type { RateLimiter } from "../product-qa/rate-limit.ts";
-import {
-  ProductSearchError,
-  type RpcInvoker,
-} from "../product-qa/search-products.ts";
+import type { RpcInvoker } from "../supabase/rpc.ts";
 import {
   parseAddToCartCommand,
   type AddLineCartItemInput,

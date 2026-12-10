@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AIProviderError } from "../../app/api/llm/factory.ts";
+import { ProductSearchError } from "../../app/api/llm/tools/search-products.ts";
 import { AuthError } from "./auth.ts";
-import { AIProviderError } from "./answer-product-question.ts";
 import {
   handleProductQuestionRequest,
   type ProductQuestionHandlerDependencies,
 } from "./http-handler.ts";
-import { ProductSearchError } from "./search-products.ts";
 
 const answer = {
   answer: "ชาเขียวมะลิราคา 420 บาทต่อลัง",

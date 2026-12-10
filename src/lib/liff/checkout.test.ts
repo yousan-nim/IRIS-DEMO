@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RpcInvoker } from "../product-qa/search-products.ts";
+import type { RpcInvoker } from "../supabase/rpc.ts";
 import {
   createLineOrderFromCart,
   LiffCheckoutError,

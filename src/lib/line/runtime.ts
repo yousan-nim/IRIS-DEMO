@@ -1,8 +1,8 @@
 import { messagingApi, validateSignature } from "@line/bot-sdk";
 import { createClient } from "@supabase/supabase-js";
-import { answerProductQuestion } from "../product-qa/answer-product-question.ts";
+import { createLlm } from "../../app/api/llm/factory.ts";
 import { createRateLimiter } from "../product-qa/rate-limit.ts";
-import type { RpcInvoker } from "../product-qa/search-products.ts";
+import type { RpcInvoker } from "../supabase/rpc.ts";
 import { addLineCartItem } from "./cart.ts";
 import { createLineReply } from "./client.ts";
 import { processLineProductQuestion } from "./process-product-question.ts";
@@ -15,6 +15,7 @@ import type { LineRuntimeConfig } from "./runtime-config.ts";
 import type { LineWebhookHandlerDependencies } from "./webhook-handler.ts";
 
 const lineRateLimiter = createRateLimiter({ limit: 10, windowMs: 60_000 });
+const llm = createLlm();
 
 type RuntimeOptions = {
   schedule: (task: () => Promise<void>) => void;
@@ -55,7 +56,7 @@ export function createLineWebhookRuntime(
         rateLimiter: lineRateLimiter,
         rpc,
         addToCart: (input) => addLineCartItem(rpc, input),
-        answer: answerProductQuestion,
+        answer: llm.answerProductQuestion,
         reply,
         complete: repository.complete,
         fail: repository.fail,

@@ -1,15 +1,13 @@
 import { AuthError, authorizeStaff } from "./auth.ts";
 import {
   AIProviderError,
-  answerProductQuestion,
+  createLlm,
   type ProductQuestionAnswer,
-} from "./answer-product-question.ts";
+} from "../../app/api/llm/factory.ts";
+import { ProductSearchError } from "../../app/api/llm/tools/search-products.ts";
+import type { RpcInvoker } from "../supabase/rpc.ts";
 import { ContractError, parseProductQuestionRequest } from "./contracts.ts";
 import { createRateLimiter, type RateLimiter } from "./rate-limit.ts";
-import {
-  ProductSearchError,
-  type RpcInvoker,
-} from "./search-products.ts";
 
 type AuthorizedCaller = {
   userId: string;
@@ -48,9 +46,11 @@ async function defaultAuthorize(
   };
 }
 
+const llm = createLlm();
+
 const defaultDependencies: ProductQuestionHandlerDependencies = {
   authorize: defaultAuthorize,
-  answer: answerProductQuestion,
+  answer: llm.answerProductQuestion,
   rateLimiter: createRateLimiter({ limit: 10, windowMs: 60_000 }),
 };
 

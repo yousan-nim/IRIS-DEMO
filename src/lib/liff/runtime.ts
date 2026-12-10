@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { RpcInvoker } from "../product-qa/search-products.ts";
+import type { RpcInvoker } from "../supabase/rpc.ts";
 import {
   ensureLineAccount,
   getLineCart,
