@@ -1,3 +1,9 @@
 export function liffDestination(liffState: string | null): string {
-  return liffState === "/checkout" ? "/liff/checkout" : "/liff/cart";
+  if (liffState === "/checkout") {
+    return "/liff/checkout";
+  }
+  if (liffState === "/products") {
+    return "/liff/products";
+  }
+  return "/liff/cart";
 }

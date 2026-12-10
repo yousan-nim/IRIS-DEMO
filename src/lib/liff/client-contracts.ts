@@ -1,5 +1,10 @@
 import type { LiffCart, LiffCartItem } from "./cart.ts";
 import type { LiffPlacedOrder } from "./checkout.ts";
+import type {
+  ProductCatalog,
+  ProductCatalogProduct,
+  ProductCategory,
+} from "./product-catalog.ts";
 
 const SKU_PATTERN = /^IRIS-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 const UUID_PATTERN =
@@ -133,4 +138,108 @@ export function parsePlacedOrderApiResponse(value: unknown): LiffPlacedOrder {
     totalThb: order.totalThb,
     placedAt: order.placedAt,
   };
+}
+
+function boundedOptionalString(
+  value: unknown,
+  maximumLength: number,
+): value is string | null {
+  return (
+    value === null ||
+    (typeof value === "string" &&
+      value.length >= 1 &&
+      value.length <= maximumLength)
+  );
+}
+
+function parseCatalogProduct(value: unknown): ProductCatalogProduct {
+  if (
+    !isRecord(value) ||
+    typeof value.sku !== "string" ||
+    !SKU_PATTERN.test(value.sku) ||
+    value.sku.length > 64 ||
+    typeof value.name !== "string" ||
+    value.name.length < 1 ||
+    value.name.length > 300 ||
+    !boundedOptionalString(value.brand, 120) ||
+    typeof value.category !== "string" ||
+    value.category.length < 1 ||
+    value.category.length > 120 ||
+    !boundedOptionalString(value.description, 2_000) ||
+    !boundedOptionalString(value.packageSize, 200) ||
+    !isNonNegativeNumber(value.pricePerCarton) ||
+    !Number.isSafeInteger(value.stockCartons) ||
+    (value.stockCartons as number) < 0 ||
+    typeof value.isInStock !== "boolean" ||
+    value.isInStock !== ((value.stockCartons as number) > 0)
+  ) {
+    throw new Error("Invalid product catalog response.");
+  }
+
+  return {
+    sku: value.sku,
+    name: value.name,
+    brand: value.brand,
+    category: value.category,
+    description: value.description,
+    packageSize: value.packageSize,
+    pricePerCarton: value.pricePerCarton,
+    stockCartons: value.stockCartons as number,
+    isInStock: value.isInStock,
+  };
+}
+
+function parseCatalogCategory(value: unknown): ProductCategory {
+  if (
+    !isRecord(value) ||
+    typeof value.name !== "string" ||
+    value.name.length < 1 ||
+    value.name.length > 120 ||
+    !Number.isSafeInteger(value.productCount) ||
+    (value.productCount as number) < 1 ||
+    (value.productCount as number) > 100
+  ) {
+    throw new Error("Invalid product catalog response.");
+  }
+
+  return {
+    name: value.name,
+    productCount: value.productCount as number,
+  };
+}
+
+export function parseProductCatalogApiResponse(value: unknown): ProductCatalog {
+  if (!isRecord(value) || !isRecord(value.data)) {
+    throw new Error("Invalid product catalog response.");
+  }
+
+  const { products: rawProducts, categories: rawCategories } = value.data;
+  if (
+    !Array.isArray(rawProducts) ||
+    rawProducts.length > 100 ||
+    !Array.isArray(rawCategories) ||
+    rawCategories.length > 100
+  ) {
+    throw new Error("Invalid product catalog response.");
+  }
+
+  const products = rawProducts.map(parseCatalogProduct);
+  const categories = rawCategories.map(parseCatalogCategory);
+  const counts = new Map<string, number>();
+  for (const product of products) {
+    counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+  }
+
+  if (
+    categories.length !== counts.size ||
+    new Set(categories.map((category) => category.name)).size !==
+      categories.length ||
+    categories.some(
+      (category) => counts.get(category.name) !== category.productCount,
+    )
+  ) {
+    throw new Error("Invalid product catalog response.");
+  }
+
+  return { products, categories };
 }

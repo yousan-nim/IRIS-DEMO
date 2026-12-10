@@ -4,6 +4,7 @@ import {
   parseCartApiResponse,
   parseLiffApiError,
   parsePlacedOrderApiResponse,
+  parseProductCatalogApiResponse,
 } from "./client-contracts.ts";
 
 test("parseCartApiResponse accepts the documented cart envelope", () => {
@@ -114,5 +115,51 @@ test("parsePlacedOrderApiResponse rejects malformed checkout results", () => {
     },
   ]) {
     assert.throws(() => parsePlacedOrderApiResponse(value));
+  }
+});
+
+test("parseProductCatalogApiResponse accepts a grouped catalog", () => {
+  const response = {
+    data: {
+      products: [
+        {
+          sku: "IRIS-WATER-001",
+          name: "น้ำแร่ธรรมชาติ",
+          brand: "IRIS Pure",
+          category: "น้ำดื่ม",
+          description: "น้ำแร่ธรรมชาติรสนุ่ม",
+          packageSize: "600 มล. ต่อขวด",
+          pricePerCarton: 180,
+          stockCartons: 120,
+          isInStock: true,
+        },
+      ],
+      categories: [{ name: "น้ำดื่ม", productCount: 1 }],
+    },
+  };
+
+  assert.deepEqual(parseProductCatalogApiResponse(response), response.data);
+});
+
+test("parseProductCatalogApiResponse rejects malformed or inconsistent groups", () => {
+  const product = {
+    sku: "IRIS-WATER-001",
+    name: "น้ำแร่ธรรมชาติ",
+    brand: "IRIS Pure",
+    category: "น้ำดื่ม",
+    description: null,
+    packageSize: null,
+    pricePerCarton: 180,
+    stockCartons: 0,
+    isInStock: false,
+  };
+
+  for (const value of [
+    null,
+    { data: { products: Array.from({ length: 101 }, () => product), categories: [] } },
+    { data: { products: [{ ...product, isInStock: true }], categories: [{ name: "น้ำดื่ม", productCount: 1 }] } },
+    { data: { products: [product], categories: [{ name: "น้ำดื่ม", productCount: 2 }] } },
+  ]) {
+    assert.throws(() => parseProductCatalogApiResponse(value));
   }
 });
