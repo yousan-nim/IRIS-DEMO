@@ -18,6 +18,13 @@ import {
 } from "./checkout-form.tsx";
 import { CheckoutSuccess } from "./checkout-success.tsx";
 
+function createRequestId(): string {
+  if (typeof window.crypto?.randomUUID !== "function") {
+    throw new Error("เบราว์เซอร์นี้ไม่รองรับการยืนยันคำสั่งซื้อ กรุณาอัปเดต LINE");
+  }
+  return window.crypto.randomUUID();
+}
+
 export function CheckoutClient({ liffId }: { liffId: string }) {
   const router = useRouter();
   const [cart, setCart] = useState<LiffCart | null>(null);
@@ -65,10 +72,10 @@ export function CheckoutClient({ liffId }: { liffId: string }) {
     if (isSubmitting) {
       return;
     }
-    requestId.current ??= window.crypto.randomUUID();
     setIsSubmitting(true);
     setNotice(null);
     try {
+      requestId.current ??= createRequestId();
       const placedOrder = await submitLiffCheckout({
         requestId: requestId.current,
         ...values,
