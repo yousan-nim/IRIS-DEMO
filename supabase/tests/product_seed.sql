@@ -26,6 +26,15 @@ begin
         raise exception 'expected four active seed products';
     end if;
 
+    if (
+        select count(*)
+        from public.products
+        where sku = any(seed_skus)
+          and image_path like 'products/iris-%.jpg'
+    ) <> 5 then
+        raise exception 'expected image paths for all five seed products';
+    end if;
+
     if not exists (
         select 1
         from public.products

@@ -10,7 +10,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --test src/app/api/llm/*.test.ts src/app/api/llm/tools/*.test.ts src/lib/product-qa/*.test.ts src/lib/line/*.test.ts src/lib/liff/*.test.ts",
-    "test:product-api": "node --env-file=.env.local scripts/test-product-api.mjs"
+    "test:product-api": "node --env-file=.env.local scripts/test-product-api.mjs",
+    "sync:product-images": "node --env-file=.env.local scripts/sync-product-images.mjs"
   },
   "dependencies": {
     "@line/bot-sdk": "^11.5.0",
