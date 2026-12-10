@@ -96,5 +96,5 @@ export function readLineSession(
 export const lineSessionCookie = {
   name: "iris_line_session",
   maxAge: SESSION_TTL_SECONDS,
-  path: "/api/v1/cart",
+  path: "/api/v1",
 } as const;

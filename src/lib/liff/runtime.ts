@@ -5,6 +5,7 @@ import {
   getLineCart,
   setLineCartItemQuantity,
 } from "./cart.ts";
+import { createLineOrderFromCart, type LiffCheckoutInput } from "./checkout.ts";
 import { verifyLineIdToken } from "./line-auth.ts";
 import type { LiffRuntimeConfig } from "./runtime-config.ts";
 import { createLineSession, readLineSession } from "./session.ts";
@@ -32,5 +33,7 @@ export function createLiffRuntime(config: LiffRuntimeConfig) {
       sku: string;
       quantityCartons: number;
     }) => setLineCartItemQuantity(rpc, input),
+    createOrder: (lineUserId: string, input: LiffCheckoutInput) =>
+      createLineOrderFromCart(rpc, lineUserId, input),
   };
 }

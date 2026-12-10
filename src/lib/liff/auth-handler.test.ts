@@ -91,7 +91,7 @@ test("LINE auth verifies the raw token, touches the account, and sets a session"
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /Secure/);
   assert.match(cookie, /SameSite=Lax/);
-  assert.match(cookie, /Path=\/api\/v1\/cart/);
+  assert.match(cookie, /Path=\/api\/v1(?:;|$)/);
   assert.doesNotMatch(responseText, /header\.payload/);
 });
 
