@@ -71,7 +71,8 @@ Request:
 - Applies a best-effort per-instance limit of 20 authentication attempts per
   source address per minute. Distributed limiting remains deferred.
 - Sets `iris_line_session` as `HttpOnly`, `SameSite=Lax`, and `Secure` in
-  production. The cookie is scoped to `/api/v1/cart` and expires after one hour.
+  production. The cookie is scoped to `/api/v1` for cart and order APIs and
+  expires after one hour.
 
 Success:
 

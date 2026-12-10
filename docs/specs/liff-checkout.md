@@ -19,7 +19,7 @@ shipping calculation, coupons, and order tracking remain out of scope.
 - The LINE session remains the customer identity; the client never submits a
   LINE user ID, product price, product ID, or order total.
 - The LINE Developers Console Endpoint URL will be changed from `/liff/cart` to
-  `https://iris.yousan-nim.com/liff/`, because both cart and checkout must be at
+  `https://iris.yousan-nim.com/liff`, because both cart and checkout must be at
   or below the LIFF endpoint path.
 
 ## Tech Stack
@@ -201,12 +201,14 @@ and success states.
 
 ## Tasks
 
-- [ ] Add and SQL-test the LINE checkout transaction and rollback.
-- [ ] Add and unit-test the checkout adapter and HTTP handler.
-- [ ] Add the order route and broaden the signed cookie path to `/api/v1`.
-- [ ] Share LIFF browser authentication across pages and add `/liff/` entry.
-- [ ] Build the checkout page and cart navigation.
-- [ ] Run database, unit, type, lint, build, audit, and smoke checks.
+- [x] Add and SQL-test the LINE checkout transaction and rollback.
+- [x] Add and unit-test the checkout adapter and HTTP handler.
+- [x] Add the order route and broaden the signed cookie path to `/api/v1`.
+- [x] Share LIFF browser authentication across pages and add `/liff` entry.
+- [x] Build the checkout page and cart navigation.
+- [x] Run database, unit, type, lint, build, audit, and HTTP smoke checks.
+- [ ] Complete the live LINE login and visual browser check after production
+  LIFF configuration is available and the browser automation host works.
 
 ## Success Criteria
 
