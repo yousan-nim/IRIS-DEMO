@@ -85,6 +85,24 @@ test("getProductCatalog validates, sorts, and groups active products", async () 
   });
 });
 
+test("getProductCatalog groups null and blank categories under other", async () => {
+  const catalog = await getProductCatalog(async () => ({
+    data: [
+      { ...water, sku: "IRIS-MISC-001", category: null },
+      { ...water, sku: "IRIS-MISC-002", category: "   " },
+    ],
+    error: null,
+  }));
+
+  assert.deepEqual(catalog.categories, [
+    { name: "อื่น ๆ", productCount: 2 },
+  ]);
+  assert.deepEqual(
+    catalog.products.map((product) => product.category),
+    ["อื่น ๆ", "อื่น ๆ"],
+  );
+});
+
 test("getProductCatalog rejects inactive, oversized, and malformed results", async () => {
   const invalidResults = [
     { data: [{ ...water, is_active: false }], error: null },

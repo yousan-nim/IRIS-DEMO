@@ -44,7 +44,7 @@ export function createLiffRuntime(config: LiffRuntimeConfig) {
           .eq("is_active", true)
           .order("category", { ascending: true, nullsFirst: false })
           .order("name", { ascending: true })
-          .order("id", { ascending: true })
+          .order("sku", { ascending: true })
           .limit(101);
 
         return { data, error };

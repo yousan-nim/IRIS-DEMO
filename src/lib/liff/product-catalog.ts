@@ -69,6 +69,21 @@ function readOptionalString(
   return readRequiredString(value, maximumLength) ?? undefined;
 }
 
+function readCategory(value: unknown): string | null {
+  if (value === null) {
+    return DEFAULT_CATEGORY;
+  }
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const normalized = value.trim();
+  if (normalized.length === 0) {
+    return DEFAULT_CATEGORY;
+  }
+  return normalized.length <= 120 ? normalized : null;
+}
+
 function parseProduct(value: unknown): ProductCatalogProduct | null {
   if (!isRecord(value) || value.is_active !== true) {
     return null;
@@ -77,10 +92,7 @@ function parseProduct(value: unknown): ProductCatalogProduct | null {
   const sku = readRequiredString(value.sku, 64);
   const name = readRequiredString(value.name, 300);
   const brand = readOptionalString(value.brand, 120);
-  const rawCategory =
-    value.category === null
-      ? DEFAULT_CATEGORY
-      : readRequiredString(value.category, 120);
+  const category = readCategory(value.category);
   const description = readOptionalString(value.description, 2_000);
   const packageSize = readOptionalString(value.package_size, 200);
   const price = value.price_per_carton;
@@ -91,7 +103,7 @@ function parseProduct(value: unknown): ProductCatalogProduct | null {
     !SKU_PATTERN.test(sku) ||
     name === null ||
     brand === undefined ||
-    rawCategory === null ||
+    category === null ||
     description === undefined ||
     packageSize === undefined ||
     typeof price !== "number" ||
@@ -108,7 +120,7 @@ function parseProduct(value: unknown): ProductCatalogProduct | null {
     sku,
     name,
     brand,
-    category: rawCategory,
+    category,
     description,
     packageSize,
     pricePerCarton: price,

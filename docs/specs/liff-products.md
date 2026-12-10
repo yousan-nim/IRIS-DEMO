@@ -68,7 +68,7 @@ Success:
 }
 ```
 
-- Products are ordered by category, name, then ID.
+- Products are ordered by category, name, then SKU.
 - Null/blank categories map to `อื่น ๆ`.
 - Database output is strictly validated and capped at 100 products.
 - Missing/invalid session returns `401 UNAUTHORIZED`.
@@ -156,11 +156,20 @@ inline HTML injection or new dependencies.
 
 ## Tasks
 
-- [ ] Add and test the bounded product catalog adapter.
-- [ ] Add and test the authenticated product catalog handler and route.
-- [ ] Build the responsive catalog, category sidebar, and `/products` alias.
-- [ ] Add `/products` to the LIFF path allowlist.
-- [ ] Run unit, type, lint, build, audit, smoke, and available browser checks.
+- [x] Add and test the bounded product catalog adapter.
+- [x] Add and test the authenticated product catalog handler and route.
+- [x] Build the responsive catalog, category sidebar, and `/products` alias.
+- [x] Add `/products` to the LIFF path allowlist.
+- [x] Run unit, type, lint, build, audit, smoke, and available browser checks.
+
+## Verification Record
+
+- Unit tests, typecheck, lint, production build, and high-severity dependency
+  audit passed locally on 2026-12-10.
+- Local HTTP smoke checks observed `/products` redirect to `/liff/products`,
+  `/liff/products` return 200, and the unauthenticated API return 401.
+- The configured browser access host was unavailable, so screenshot-based
+  responsive inspection could not be completed in this environment.
 
 ## Success Criteria
 
