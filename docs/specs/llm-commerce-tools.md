@@ -28,8 +28,9 @@ link, or integrate a payment gateway.
    confirms checkout in the next message.
 5. The exact card action `ใส่ตะกร้า <SKU>` keeps its existing deterministic
    fast path. Natural-language cart requests use the new tools.
-6. No long-term chat transcript or model conversation history is added in this
-   increment.
+6. Store only bounded conversation state for 30 minutes: the ordered SKUs most
+   recently shown, the last intent, and an optional pending action. Do not store
+   a full chat transcript.
 
 ## Tool Contract
 
@@ -115,8 +116,14 @@ type CheckoutResult =
   strictly validate every JSON argument before any RPC call.
 - Keep parallel tool calls disabled and retain bounded rounds, calls, output
   tokens, and LINE rate limiting.
-- Product results continue to produce Flex cards. Commerce results without
-  products produce bounded text responses.
+- Return an explicit response kind: `PRODUCT_CARDS`, `TEXT`, `CART_SUMMARY`,
+  `ADDRESS_REQUIRED`, or `ORDER_CONFIRMATION`.
+- Only `PRODUCT_CARDS` renders Flex. Product searches used internally to resolve
+  a cart command do not leak into the outbound card list.
+- Load unexpired conversation state before the model call. One prior SKU may be
+  resolved for phrases such as “เอาสองลัง”; multiple prior SKUs require the
+  model to ask which product unless the user identifies an item by name or
+  ordinal.
 
 ## Data Model
 
@@ -128,9 +135,18 @@ Add `public.line_shipping_addresses`:
 - `created_at` and `updated_at` timestamps.
 - RLS enabled; no `anon` or `authenticated` access; `service_role` only.
 
+Add `public.line_conversation_states`:
+
+- One row per LINE account with ordered `last_product_skus`, bounded
+  `last_intent`, nullable bounded `pending_action`, and `expires_at`.
+- Context expires after 30 minutes and never contains message text, addresses,
+  model output, or credentials.
+- RLS enabled and service-role only.
+
 Add security-definer RPCs with a fixed empty `search_path`:
 
 - Read and upsert the caller's LINE shipping address.
+- Read and save the caller's bounded conversation state.
 - Apply idempotent signed cart deltas for natural-language add/remove commands.
 - Checkout the verified LINE cart using the saved address and deterministic
   request ID.
@@ -217,7 +233,8 @@ without printing credentials.
 
 ## Tasks
 
-- [ ] Add and verify the address/idempotent commerce RPC migration and rollback.
+- [ ] Add and verify address, context, and idempotent commerce RPC migration and
+      rollback.
 - [ ] Add strict cart, address, and checkout tool adapters with failing-first tests.
 - [ ] Refactor the factory to use an allowlisted tool registry while preserving
       the product-only method.
@@ -244,6 +261,10 @@ without printing credentials.
 - Cart totals come from current database prices, never model arithmetic.
 - Missing address produces a request for complete address data and no order.
 - Address edit affects only the current LINE account.
+- A single recently shown product resolves “เอาสองลัง”; an ambiguous recent
+  carousel asks the user to identify the product and performs no mutation.
+- Cart intents return text/cart summaries even if product search was used to
+  resolve a SKU; they never fall back to a product carousel.
 - Checkout needs explicit user confirmation and creates at most one COD order
   per webhook event.
 - Existing LINE signature, direct card add-to-cart, Flex, LIFF, and staff API
@@ -251,6 +272,5 @@ without printing credentials.
 
 ## Open Questions
 
-Human approval is required for the six assumptions above, especially storing
-shipping-address PII and treating “จ่ายตัง” as COD order creation rather than a
-real payment transaction.
+None for this increment. The user approved implementation after reviewing the
+COD, address-PII, minimal-context, and tool-boundary behavior.
