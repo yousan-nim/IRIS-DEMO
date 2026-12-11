@@ -1,7 +1,9 @@
 import {
   AIProviderError,
-  type ProductQuestionAnswer,
+  type LineCommerceAnswer,
+  type LineCommerceContext,
 } from "../../app/api/llm/factory.ts";
+import { CommerceToolError } from "../../app/api/llm/tools/commerce.ts";
 import {
   ProductSearchError,
   type Product,
@@ -15,6 +17,12 @@ import {
 } from "./cart.ts";
 import type { LineProductQuestionEvent } from "./contracts.ts";
 import type { ProductReply } from "./client.ts";
+import { isExplicitCheckoutConfirmation } from "./checkout-confirmation.ts";
+import {
+  LineConversationContextError,
+  type LineConversationContext,
+  type LineConversationIdentity,
+} from "./conversation-context.ts";
 
 const RATE_LIMITED_TEXT =
   "คุณส่งคำถามบ่อยเกินไป กรุณารอประมาณหนึ่งนาทีแล้วลองใหม่อีกครั้งครับ";
@@ -28,7 +36,8 @@ const PRODUCT_UNAVAILABLE_TEXT =
 type Answer = (
   question: string,
   rpc: RpcInvoker,
-) => Promise<ProductQuestionAnswer>;
+  context: LineCommerceContext,
+) => Promise<LineCommerceAnswer>;
 type AddToCart = (input: AddLineCartItemInput) => Promise<LineCartResult>;
 
 export type LineProcessingResult = {
@@ -41,6 +50,7 @@ export type LineProcessingResult = {
 
 type LineBuildResult = LineProcessingResult & {
   products: Product[];
+  contextUpdate: LineConversationContext | null;
 };
 
 export type LineProcessingDependencies = {
@@ -48,6 +58,13 @@ export type LineProcessingDependencies = {
   rpc: RpcInvoker;
   addToCart: AddToCart;
   answer: Answer;
+  loadContext: (
+    identity: LineConversationIdentity,
+  ) => Promise<LineConversationContext>;
+  saveContext: (
+    identity: LineConversationIdentity,
+    context: LineConversationContext,
+  ) => Promise<void>;
   reply: (replyToken: string, reply: ProductReply) => Promise<void>;
   complete: (
     webhookEventId: string,
@@ -76,6 +93,12 @@ function providerErrorCode(error: unknown): string {
   if (error instanceof ProductSearchError) {
     return "PRODUCT_SEARCH_FAILED";
   }
+  if (error instanceof CommerceToolError) {
+    return "COMMERCE_TOOL_FAILED";
+  }
+  if (error instanceof LineConversationContextError) {
+    return "CONTEXT_FAILED";
+  }
   return "INTERNAL_ERROR";
 }
 
@@ -90,6 +113,7 @@ function cartResultToProcessingResult(
       toolCalls: null,
       errorCode: "PRODUCT_UNAVAILABLE",
       products: [],
+      contextUpdate: null,
     };
   }
 
@@ -101,6 +125,7 @@ function cartResultToProcessingResult(
       toolCalls: null,
       errorCode: "INSUFFICIENT_STOCK",
       products: [],
+      contextUpdate: null,
     };
   }
 
@@ -119,6 +144,11 @@ function cartResultToProcessingResult(
     toolCalls: null,
     errorCode: null,
     products: [],
+    contextUpdate: {
+      lastProductSkus: [result.sku],
+      lastIntent: "CART_UPDATE",
+      pendingAction: null,
+    },
   };
 }
 
@@ -134,6 +164,7 @@ async function buildResult(
       toolCalls: null,
       errorCode: "RATE_LIMITED",
       products: [],
+      contextUpdate: null,
     };
   }
 
@@ -154,19 +185,31 @@ async function buildResult(
         toolCalls: null,
         errorCode: "CART_UPDATE_FAILED",
         products: [],
+        contextUpdate: null,
       };
     }
   }
 
   try {
-    const answer = await dependencies.answer(event.question, dependencies.rpc);
+    const identity = {
+      webhookEventId: event.webhookEventId,
+      lineUserId: event.lineUserId,
+    };
+    const conversation = await dependencies.loadContext(identity);
+    const answer = await dependencies.answer(event.question, dependencies.rpc, {
+      ...identity,
+      checkoutConfirmed: isExplicitCheckoutConfirmation(event.question),
+      conversation,
+    });
     return {
       answerText: toLineText(answer.answer),
       responseId: answer.responseId,
       model: answer.model,
       toolCalls: answer.toolCalls,
       errorCode: null,
-      products: answer.products,
+      products:
+        answer.responseKind === "PRODUCT_CARDS" ? answer.products : [],
+      contextUpdate: answer.contextUpdate,
     };
   } catch (error) {
     return {
@@ -176,6 +219,7 @@ async function buildResult(
       toolCalls: null,
       errorCode: providerErrorCode(error),
       products: [],
+      contextUpdate: null,
     };
   }
 }
@@ -197,7 +241,7 @@ export async function processLineProductQuestion(
   dependencies: LineProcessingDependencies,
 ): Promise<void> {
   const buildResultValue = await buildResult(event, dependencies);
-  const { products, ...result } = buildResultValue;
+  const { products, contextUpdate, ...result } = buildResultValue;
 
   try {
     await dependencies.reply(event.replyToken, {
@@ -207,6 +251,21 @@ export async function processLineProductQuestion(
   } catch {
     await recordFailure(event, "LINE_REPLY_FAILED", dependencies);
     return;
+  }
+
+  if (contextUpdate) {
+    try {
+      await dependencies.saveContext(
+        {
+          webhookEventId: event.webhookEventId,
+          lineUserId: event.lineUserId,
+        },
+        contextUpdate,
+      );
+    } catch {
+      await recordFailure(event, "PERSISTENCE_FAILED", dependencies);
+      return;
+    }
   }
 
   try {

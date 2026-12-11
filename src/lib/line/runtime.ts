@@ -5,6 +5,10 @@ import { createRateLimiter } from "../product-qa/rate-limit.ts";
 import type { RpcInvoker } from "../supabase/rpc.ts";
 import { addLineCartItem } from "./cart.ts";
 import { createLineReply } from "./client.ts";
+import {
+  getLineConversationContext,
+  saveLineConversationContext,
+} from "./conversation-context.ts";
 import { processLineProductQuestion } from "./process-product-question.ts";
 import {
   createLineEventRepository,
@@ -58,7 +62,11 @@ export function createLineWebhookRuntime(
         rateLimiter: lineRateLimiter,
         rpc,
         addToCart: (input) => addLineCartItem(rpc, input),
-        answer: llm.answerProductQuestion,
+        answer: llm.answerLineCommerceQuestion,
+        loadContext: (identity) => getLineConversationContext(rpc, identity),
+        saveContext: async (identity, context) => {
+          await saveLineConversationContext(rpc, identity, context);
+        },
         reply,
         complete: repository.complete,
         fail: repository.fail,

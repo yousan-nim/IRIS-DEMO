@@ -19,6 +19,12 @@ const event: LineProductQuestionEvent = {
   isRedelivery: false,
 };
 
+const emptyConversation = {
+  lastProductSkus: [],
+  lastIntent: "NONE" as const,
+  pendingAction: null,
+};
+
 function dependencies(
   overrides: Partial<LineProcessingDependencies> = {},
 ): LineProcessingDependencies {
@@ -40,7 +46,11 @@ function dependencies(
       responseId: "resp_test",
       model: "test-model",
       toolCalls: 1,
+      responseKind: "TEXT",
+      contextUpdate: emptyConversation,
     }),
+    loadContext: async () => emptyConversation,
+    saveContext: async () => undefined,
     reply: async () => undefined,
     complete: async () => undefined,
     fail: async () => undefined,
@@ -204,6 +214,8 @@ test("worker replies with a bounded LLM answer and completes the event", async (
         responseId: "resp_long",
         model: "test-model",
         toolCalls: 2,
+        responseKind: "TEXT",
+        contextUpdate: emptyConversation,
       }),
       reply: async (token, reply) => {
         replies.push({ token, text: reply.text });
@@ -265,6 +277,12 @@ test("worker forwards grounded products to the LINE reply only", async () => {
         responseId: "resp_flex",
         model: "test-model",
         toolCalls: 1,
+        responseKind: "PRODUCT_CARDS",
+        contextUpdate: {
+          lastProductSkus: ["IRIS-WATER-001"],
+          lastIntent: "PRODUCT_SEARCH",
+          pendingAction: null,
+        },
       }),
       reply: async (_token, reply) => {
         replies.push({
@@ -364,4 +382,102 @@ test("worker marks the event failed when LINE cannot receive the reply", async (
   );
 
   assert.deepEqual(failures, ["LINE_REPLY_FAILED"]);
+});
+
+test("worker passes verified context to spoken-language commerce and suppresses its product cards", async () => {
+  const spokenEvent = { ...event, question: "เอาสองลัง" };
+  const loadedContext = {
+    lastProductSkus: ["IRIS-WATER-001"],
+    lastIntent: "PRODUCT_SEARCH" as const,
+    pendingAction: null,
+  };
+  const updatedContext = {
+    lastProductSkus: ["IRIS-WATER-001"],
+    lastIntent: "CART_UPDATE" as const,
+    pendingAction: null,
+  };
+  let answerContext: unknown;
+  let replyProductCount = -1;
+  let savedContext: unknown;
+
+  await processLineProductQuestion(
+    spokenEvent,
+    dependencies({
+      loadContext: async () => loadedContext,
+      answer: async (_question, _rpc, context) => {
+        answerContext = context;
+        return {
+          answer: "เพิ่มน้ำแร่ 2 ลังแล้ว ยอดรวม 360 บาทครับ",
+          products: [
+            {
+              id: 1,
+              sku: "IRIS-WATER-001",
+              name: "น้ำแร่ธรรมชาติ",
+              brand: "IRIS Pure",
+              category: "น้ำดื่ม",
+              description: null,
+              packageSize: null,
+              unitsPerCarton: 24,
+              ingredients: null,
+              allergenInformation: null,
+              storageInstructions: null,
+              countryOfOrigin: "ประเทศไทย",
+              pricePerCarton: 180,
+              stockCartons: 120,
+              stockCheckedAt: "2026-12-10T00:00:00.000Z",
+              imagePath: null,
+              isActive: true,
+            },
+          ],
+          responseId: "resp_cart",
+          model: "test-model",
+          toolCalls: 1,
+          responseKind: "CART_SUMMARY",
+          contextUpdate: updatedContext,
+        };
+      },
+      reply: async (_token, reply) => {
+        replyProductCount = reply.products.length;
+      },
+      saveContext: async (_identity, context) => {
+        savedContext = context;
+      },
+    }),
+  );
+
+  assert.deepEqual(answerContext, {
+    webhookEventId: spokenEvent.webhookEventId,
+    lineUserId: spokenEvent.lineUserId,
+    checkoutConfirmed: false,
+    conversation: loadedContext,
+  });
+  assert.equal(replyProductCount, 0);
+  assert.deepEqual(savedContext, updatedContext);
+});
+
+test("worker derives checkout confirmation from the current message", async () => {
+  let checkoutConfirmed: boolean | undefined;
+
+  await processLineProductQuestion(
+    { ...event, question: "ยืนยันสั่งซื้อ" },
+    dependencies({
+      answer: async (_question, _rpc, context) => {
+        checkoutConfirmed = context.checkoutConfirmed;
+        return {
+          answer: "สร้างออเดอร์เรียบร้อยครับ",
+          products: [],
+          responseId: "resp_checkout",
+          model: "test-model",
+          toolCalls: 1,
+          responseKind: "ORDER_CONFIRMATION",
+          contextUpdate: {
+            ...emptyConversation,
+            lastIntent: "CHECKOUT",
+          },
+        };
+      },
+    }),
+  );
+
+  assert.equal(checkoutConfirmed, true);
 });
