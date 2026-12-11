@@ -1,0 +1,47 @@
+import type { LineOrderQuotation } from "./quotation.ts";
+
+export const quotationFixture: LineOrderQuotation = {
+  orderId: "50000000-0000-4000-8000-000000000001",
+  orderNumber: "ORD-20261211-00000001",
+  status: "confirmed",
+  paymentStatus: "unpaid",
+  paymentMethod: "cod",
+  currency: "THB",
+  placedAt: "2026-12-11T12:00:00.000Z",
+  subtotalThb: 780,
+  discountThb: 0,
+  shippingFeeThb: 0,
+  taxThb: 0,
+  grandTotalThb: 780,
+  address: {
+    recipientName: "พงษ์ชนก น่วมเทียม",
+    phone: "0658096757",
+    addressLine1: "302/8",
+    addressLine2: null,
+    subdistrict: "ในคลองบางปลากด",
+    district: "พระสมุทรเจดีย์",
+    province: "สมุทรปราการ",
+    postalCode: "10290",
+    countryCode: "TH",
+  },
+  items: [
+    {
+      sku: "IRIS-WATER-001",
+      productName: "น้ำแร่ธรรมชาติ 600 มล. x 24 ขวด",
+      quantityCartons: 2,
+      unitPriceThb: 180,
+      discountThb: 0,
+      lineSubtotalThb: 360,
+      lineTotalThb: 360,
+    },
+    {
+      sku: "IRIS-TEA-001",
+      productName: "ชาเขียวมะลิพร้อมดื่ม 350 มล. x 24 ขวด",
+      quantityCartons: 1,
+      unitPriceThb: 420,
+      discountThb: 0,
+      lineSubtotalThb: 420,
+      lineTotalThb: 420,
+    },
+  ],
+};
