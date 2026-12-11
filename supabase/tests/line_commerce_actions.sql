@@ -3,6 +3,8 @@
 begin;
 
 do $$
+declare
+    function_source text;
 begin
     if to_regclass('public.line_commerce_mutations') is null
        or to_regprocedure(
@@ -12,6 +14,27 @@ begin
             'public.checkout_line_cart_once(text,text,boolean)'
           ) is null then
         raise exception 'LINE commerce action schema is incomplete';
+    end if;
+
+    select routine.prosrc
+    into function_source
+    from pg_catalog.pg_proc as routine
+    where routine.oid = to_regprocedure(
+        'public.change_line_cart_item_once(text,text,text,text,integer)'
+    );
+
+    if pg_catalog.strpos(
+        function_source,
+        'from public.products as product'
+    ) = 0
+       or pg_catalog.strpos(
+            function_source,
+            'from public.products as product'
+       ) >= pg_catalog.strpos(
+            function_source,
+            'from public.line_carts as cart'
+       ) then
+        raise exception 'LINE cart removal does not lock product before cart';
     end if;
 end
 $$;
