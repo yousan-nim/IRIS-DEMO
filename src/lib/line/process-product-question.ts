@@ -39,6 +39,10 @@ type Answer = (
   context: LineCommerceContext,
 ) => Promise<LineCommerceAnswer>;
 type AddToCart = (input: AddLineCartItemInput) => Promise<LineCartResult>;
+type CreateQuotationUrl = (identity: {
+  orderId: string;
+  lineUserId: string;
+}) => string;
 
 export type LineProcessingResult = {
   answerText: string;
@@ -58,6 +62,7 @@ export type LineProcessingDependencies = {
   rpc: RpcInvoker;
   addToCart: AddToCart;
   answer: Answer;
+  createQuotationUrl: CreateQuotationUrl;
   loadContext: (
     identity: LineConversationIdentity,
   ) => Promise<LineConversationContext>;
@@ -152,6 +157,22 @@ function cartResultToProcessingResult(
   };
 }
 
+function orderConfirmationText(
+  order: NonNullable<LineCommerceAnswer["createdOrder"]>,
+  quotationUrl: string,
+): string {
+  const total = new Intl.NumberFormat("th-TH", {
+    maximumFractionDigits: 2,
+  }).format(order.totalThb);
+  return (
+    `สร้างออเดอร์ ${order.orderNumber} เรียบร้อยแล้วค่ะ\n` +
+    `ยอดรวม ${total} บาท\n` +
+    "วิธีชำระเงิน: เก็บเงินปลายทาง\n\n" +
+    "ดาวน์โหลดใบเสนอราคา PDF (ลิงก์มีอายุ 1 ชั่วโมง):\n" +
+    quotationUrl
+  );
+}
+
 async function buildResult(
   event: LineProductQuestionEvent,
   dependencies: LineProcessingDependencies,
@@ -204,8 +225,17 @@ async function buildResult(
       ),
       conversation,
     });
+    const answerText = answer.createdOrder
+      ? orderConfirmationText(
+          answer.createdOrder,
+          dependencies.createQuotationUrl({
+            orderId: answer.createdOrder.orderId,
+            lineUserId: event.lineUserId,
+          }),
+        )
+      : answer.answer;
     return {
-      answerText: toLineText(answer.answer),
+      answerText: toLineText(answerText),
       responseId: answer.responseId,
       model: answer.model,
       toolCalls: answer.toolCalls,

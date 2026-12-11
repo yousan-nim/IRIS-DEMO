@@ -105,12 +105,13 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/line_quotation.sql
 
 ## Tasks
 
-- [ ] Fix and regression-test the one-confirmation checkout gate.
-- [ ] Expose validated created-order metadata outside model prose.
-- [ ] Add signed quotation links and owner-scoped quotation data RPC.
-- [ ] Generate and visually verify the Thai PDF quotation.
-- [ ] Connect the secure PDF link to the LINE order confirmation reply.
-- [ ] Migrate, run all checks, review, commit, and push.
+- [x] Fix and regression-test the one-confirmation checkout gate.
+- [x] Expose validated created-order metadata outside model prose.
+- [x] Add signed quotation links and owner-scoped quotation data RPC.
+- [x] Generate and visually verify the Thai PDF quotation.
+- [x] Connect the secure PDF link to the LINE order confirmation reply.
+- [x] Migrate and run database, unit, type, lint, build, and visual checks.
+- [ ] Commit and push after final review.
 
 ## Boundaries
 

@@ -607,6 +607,26 @@ async function answerLineCommerceQuestion(
           tool.kind === "SEARCH" ? { products: result } : result,
         ),
       });
+
+      const createdOrder = createdOrderFromTools(executed);
+      if (createdOrder) {
+        const allProducts = [...productsById.values()];
+        return {
+          answer: `สร้างออเดอร์ ${createdOrder.orderNumber} เรียบร้อยแล้วค่ะ`,
+          products: [],
+          responseId: response.id,
+          model,
+          toolCalls,
+          responseKind: "ORDER_CONFIRMATION",
+          createdOrder,
+          contextUpdate: nextConversationContext(
+            question,
+            context.conversation,
+            allProducts,
+            executed,
+          ),
+        };
+      }
     }
   }
 }

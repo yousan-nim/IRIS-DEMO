@@ -40,6 +40,8 @@ function dependencies(
       cartQuantityCartons: 1,
       cartTotalThb: 180,
     }),
+    createQuotationUrl: ({ orderId }) =>
+      `https://iris.example/api/v1/quotations/${orderId}?token=signed`,
     answer: async () => ({
       answer: "ชาเขียวราคา 420 บาทต่อลัง",
       products: [],
@@ -480,4 +482,64 @@ test("worker derives checkout confirmation from the current message", async () =
   );
 
   assert.equal(checkoutConfirmed, true);
+});
+
+test("worker replaces model prose with an order-grounded quotation reply", async () => {
+  const checkoutEvent = { ...event, question: "ยืนยันชำระเงิน" };
+  const pendingCheckout = {
+    ...emptyConversation,
+    lastIntent: "CHECKOUT" as const,
+    pendingAction: "AWAITING_CHECKOUT_CONFIRMATION" as const,
+  };
+  let replyText = "";
+  const quotationIdentities: unknown[] = [];
+
+  await processLineProductQuestion(
+    checkoutEvent,
+    dependencies({
+      loadContext: async () => pendingCheckout,
+      answer: async () => ({
+        answer: "พิมพ์ยืนยันอีกครั้งครับ",
+        products: [],
+        responseId: "resp_checkout_created",
+        model: "test-model",
+        toolCalls: 1,
+        responseKind: "ORDER_CONFIRMATION",
+        createdOrder: {
+          orderId: "50000000-0000-4000-8000-000000000001",
+          orderNumber: "ORD-20261211-00000001",
+          totalThb: 360,
+          placedAt: "2026-12-11T12:00:00.000Z",
+          paymentMethod: "cod",
+        },
+        contextUpdate: {
+          ...pendingCheckout,
+          pendingAction: null,
+        },
+      }),
+      createQuotationUrl: (identity) => {
+        quotationIdentities.push(identity);
+        return "https://iris.example/api/v1/quotations/order-id?token=signed";
+      },
+      reply: async (_token, reply) => {
+        replyText = reply.text;
+      },
+    }),
+  );
+
+  assert.deepEqual(quotationIdentities, [
+    {
+      orderId: "50000000-0000-4000-8000-000000000001",
+      lineUserId: checkoutEvent.lineUserId,
+    },
+  ]);
+  assert.equal(
+    replyText,
+    "สร้างออเดอร์ ORD-20261211-00000001 เรียบร้อยแล้วค่ะ\n" +
+      "ยอดรวม 360 บาท\n" +
+      "วิธีชำระเงิน: เก็บเงินปลายทาง\n\n" +
+      "ดาวน์โหลดใบเสนอราคา PDF (ลิงก์มีอายุ 1 ชั่วโมง):\n" +
+      "https://iris.example/api/v1/quotations/order-id?token=signed",
+  );
+  assert.doesNotMatch(replyText, /ยืนยันอีกครั้ง/);
 });

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createLlm } from "../../app/api/llm/factory.ts";
 import { createRateLimiter } from "../product-qa/rate-limit.ts";
 import type { RpcInvoker } from "../supabase/rpc.ts";
+import { createQuotationUrl } from "../quotation/token.ts";
 import { addLineCartItem } from "./cart.ts";
 import { createLineReply } from "./client.ts";
 import {
@@ -63,6 +64,12 @@ export function createLineWebhookRuntime(
         rpc,
         addToCart: (input) => addLineCartItem(rpc, input),
         answer: llm.answerLineCommerceQuestion,
+        createQuotationUrl: (identity) =>
+          createQuotationUrl(
+            config.appBaseUrl,
+            identity,
+            config.quotationSecret,
+          ),
         loadContext: (identity) => getLineConversationContext(rpc, identity),
         saveContext: async (identity, context) => {
           await saveLineConversationContext(rpc, identity, context);

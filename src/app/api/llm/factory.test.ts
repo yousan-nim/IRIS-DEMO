@@ -490,7 +490,6 @@ test("LINE commerce forces checkout after backend-confirmed user consent", async
   const requests: OpenAI.Responses.ResponseCreateParamsNonStreaming[] = [];
   const responses = [
     toolCallResponse("resp_checkout", "call_checkout", "{}", "checkout_cart"),
-    finalResponse("resp_final", "สร้างออเดอร์เรียบร้อยแล้วค่ะ"),
   ];
   const llm = createLlm({
     model: "test-model",
@@ -535,7 +534,7 @@ test("LINE commerce forces checkout after backend-confirmed user consent", async
     type: "function",
     name: "checkout_cart",
   });
-  assert.equal(requests[1]?.tool_choice, "auto");
+  assert.equal(requests.length, 1);
   assert.deepEqual(result.createdOrder, {
     orderId: "50000000-0000-4000-8000-000000000001",
     orderNumber: "ORD-20261211-00000001",
