@@ -1,5 +1,5 @@
 import type { ProductCatalog } from "./product-catalog.ts";
-import { lineSessionCookie } from "./session.ts";
+import { authenticatedLineUser } from "./request-session.ts";
 
 export type ProductCatalogHandlerDependencies = {
   readSession: (token: string) => string;
@@ -13,41 +13,11 @@ function apiError(status: number, code: string, message: string): Response {
   );
 }
 
-function sessionToken(request: Request): string | null {
-  const matches = (request.headers.get("cookie") ?? "")
-    .split(";")
-    .map((cookie) => cookie.trim())
-    .filter((cookie) => cookie.startsWith(`${lineSessionCookie.name}=`));
-  if (matches.length !== 1) {
-    return null;
-  }
-
-  const raw = matches[0]?.slice(lineSessionCookie.name.length + 1);
-  if (!raw) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return null;
-  }
-}
-
 function isAuthenticated(
   request: Request,
   dependencies: ProductCatalogHandlerDependencies,
 ): boolean {
-  const token = sessionToken(request);
-  if (!token) {
-    return false;
-  }
-
-  try {
-    return dependencies.readSession(token).length > 0;
-  } catch {
-    return false;
-  }
+  return authenticatedLineUser(request, dependencies.readSession) !== null;
 }
 
 export async function handleGetProductCatalogRequest(

@@ -109,6 +109,56 @@ test("cart routes reject missing or invalid sessions", async () => {
   assert.equal(await errorCode(invalid), "UNAUTHORIZED");
 });
 
+test("GET cart ignores a stale legacy cookie when one valid session remains", async () => {
+  let requestedUser = "";
+  const response = await handleGetCartRequest(
+    request("GET", {
+      cookie:
+        "iris_line_session=stale-legacy; " +
+        "iris_line_session=current-signed-session",
+    }),
+    dependencies({
+      readSession: (token) => {
+        if (token !== "current-signed-session") {
+          throw new Error("expired legacy session");
+        }
+        return lineUserId;
+      },
+      getCart: async (userId) => {
+        requestedUser = userId;
+        return populatedCart;
+      },
+    }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(requestedUser, lineUserId);
+  assert.deepEqual(await response.json(), { data: populatedCart });
+});
+
+test("GET cart rejects multiple valid sessions belonging to different users", async () => {
+  let cartReads = 0;
+  const response = await handleGetCartRequest(
+    request("GET", {
+      cookie: "iris_line_session=first; iris_line_session=second",
+    }),
+    dependencies({
+      readSession: (token) =>
+        token === "first"
+          ? lineUserId
+          : "U77777777777777777777777777777777",
+      getCart: async () => {
+        cartReads += 1;
+        return populatedCart;
+      },
+    }),
+  );
+
+  assert.equal(response.status, 401);
+  assert.equal(await errorCode(response), "UNAUTHORIZED");
+  assert.equal(cartReads, 0);
+});
+
 test("PATCH cart item validates input, sets an absolute quantity, and refreshes", async () => {
   const inputs: Array<{
     lineUserId: string;

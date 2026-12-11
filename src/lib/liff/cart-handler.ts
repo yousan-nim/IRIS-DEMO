@@ -2,7 +2,7 @@ import type {
   LiffCart,
   LiffCartMutationResult,
 } from "./cart.ts";
-import { lineSessionCookie } from "./session.ts";
+import { authenticatedLineUser } from "./request-session.ts";
 
 const SKU_PATTERN = /^IRIS-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 const MAX_PATCH_BODY_BYTES = 1_024;
@@ -40,39 +40,11 @@ function isSameOrigin(request: Request): boolean {
   return origin !== null && origin === new URL(request.url).origin;
 }
 
-function sessionToken(request: Request): string | null {
-  const matches = (request.headers.get("cookie") ?? "")
-    .split(";")
-    .map((cookie) => cookie.trim())
-    .filter((cookie) => cookie.startsWith(`${lineSessionCookie.name}=`));
-  if (matches.length !== 1) {
-    return null;
-  }
-
-  const raw = matches[0]?.slice(lineSessionCookie.name.length + 1);
-  if (!raw) {
-    return null;
-  }
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return null;
-  }
-}
-
 function authenticatedUser(
   request: Request,
   dependencies: LiffCartHandlerDependencies,
 ): string | null {
-  const token = sessionToken(request);
-  if (!token) {
-    return null;
-  }
-  try {
-    return dependencies.readSession(token);
-  } catch {
-    return null;
-  }
+  return authenticatedLineUser(request, dependencies.readSession);
 }
 
 function normalizedSku(value: string): string | null {

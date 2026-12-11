@@ -2,7 +2,7 @@ import type {
   LiffCheckoutInput,
   LiffCheckoutResult,
 } from "./checkout.ts";
-import { lineSessionCookie } from "./session.ts";
+import { authenticatedLineUser } from "./request-session.ts";
 
 const MAX_CHECKOUT_BODY_BYTES = 8 * 1_024;
 const UUID_PATTERN =
@@ -47,39 +47,11 @@ function isSameOrigin(request: Request): boolean {
   return origin !== null && origin === new URL(request.url).origin;
 }
 
-function sessionToken(request: Request): string | null {
-  const matches = (request.headers.get("cookie") ?? "")
-    .split(";")
-    .map((cookie) => cookie.trim())
-    .filter((cookie) => cookie.startsWith(`${lineSessionCookie.name}=`));
-  if (matches.length !== 1) {
-    return null;
-  }
-
-  const raw = matches[0]?.slice(lineSessionCookie.name.length + 1);
-  if (!raw) {
-    return null;
-  }
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return null;
-  }
-}
-
 function authenticatedUser(
   request: Request,
   dependencies: LiffCheckoutHandlerDependencies,
 ): string | null {
-  const token = sessionToken(request);
-  if (!token) {
-    return null;
-  }
-  try {
-    return dependencies.readSession(token);
-  } catch {
-    return null;
-  }
+  return authenticatedLineUser(request, dependencies.readSession);
 }
 
 function requiredText(value: unknown, maximum: number): string | null {

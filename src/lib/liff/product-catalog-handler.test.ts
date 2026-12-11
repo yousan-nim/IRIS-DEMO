@@ -87,7 +87,13 @@ test("GET products rejects missing, duplicated, and invalid sessions", async () 
   );
   const duplicated = await handleGetProductCatalogRequest(
     request("iris_line_session=one; iris_line_session=two"),
-    privateDependencies,
+    dependencies({
+      readSession: (token) =>
+        token === "one"
+          ? lineUserId
+          : "U77777777777777777777777777777777",
+      listProducts: privateDependencies.listProducts,
+    }),
   );
   const invalid = await handleGetProductCatalogRequest(
     request("iris_line_session=forged"),
