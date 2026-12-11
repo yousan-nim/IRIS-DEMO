@@ -111,7 +111,8 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/line_quotation.sql
 - [x] Generate and visually verify the Thai PDF quotation.
 - [x] Connect the secure PDF link to the LINE order confirmation reply.
 - [x] Migrate and run database, unit, type, lint, build, and visual checks.
-- [ ] Commit and push after final review.
+- [x] Commit after final review.
+- [ ] Push after user approval.
 
 ## Boundaries
 
