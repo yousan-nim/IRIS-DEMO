@@ -235,8 +235,70 @@ function buildCommerceInstructions(context: LineCommerceContext): string {
   return `${COMMERCE_INSTRUCTIONS}\n\nบริบทที่ backend ตรวจสอบแล้ว: ${JSON.stringify(safeContext)}`;
 }
 
+function lastSignificantTool(executed: ExecutedTool[]): ExecutedTool | undefined {
+  return (
+    executed.findLast((tool) => tool.name !== "search_products") ??
+    executed.at(-1)
+  );
+}
+
+function ordinalProductIndex(question: string): number | null {
+  const ordinals = [
+    /(?:อัน|ตัว|สินค้า|รายการ)(?:ที่)?\s*(?:1|หนึ่ง|แรก)/u,
+    /(?:อัน|ตัว|สินค้า|รายการ)(?:ที่)?\s*(?:2|สอง)/u,
+    /(?:อัน|ตัว|สินค้า|รายการ)(?:ที่)?\s*(?:3|สาม)/u,
+    /(?:อัน|ตัว|สินค้า|รายการ)(?:ที่)?\s*(?:4|สี่)/u,
+    /(?:อัน|ตัว|สินค้า|รายการ)(?:ที่)?\s*(?:5|ห้า)/u,
+  ];
+  const index = ordinals.findIndex((pattern) => pattern.test(question));
+  return index >= 0 ? index : null;
+}
+
+function ambiguousMutationResult(
+  question: string,
+  context: LineConversationContext,
+  searchedProducts: Product[],
+  call: OpenAI.Responses.ResponseFunctionToolCall,
+): Record<string, unknown> | null {
+  if (
+    !(call.name === "add_to_cart" || call.name === "remove_from_cart") ||
+    context.lastProductSkus.length <= 1
+  ) {
+    return null;
+  }
+
+  let argumentsValue: unknown;
+  try {
+    argumentsValue = JSON.parse(call.arguments) as unknown;
+  } catch {
+    return null;
+  }
+  if (
+    !isRecord(argumentsValue) ||
+    typeof argumentsValue.sku !== "string"
+  ) {
+    return null;
+  }
+  const requestedSku = argumentsValue.sku;
+  const mentionsSku = question.toUpperCase().includes(requestedSku);
+  const ordinalIndex = ordinalProductIndex(question);
+  const matchesOrdinal =
+    ordinalIndex !== null &&
+    context.lastProductSkus[ordinalIndex] === requestedSku;
+  const uniqueSearchMatch =
+    searchedProducts.length === 1 && searchedProducts[0]?.sku === requestedSku;
+
+  if (mentionsSku || matchesOrdinal || uniqueSearchMatch) {
+    return null;
+  }
+  return {
+    outcome: "AMBIGUOUS_PRODUCT",
+    candidateSkus: context.lastProductSkus,
+  };
+}
+
 function classifyLineResponse(executed: ExecutedTool[]): LineResponseKind {
-  const last = executed.at(-1);
+  const last = lastSignificantTool(executed);
   if (!last) {
     return "TEXT";
   }
@@ -248,6 +310,12 @@ function classifyLineResponse(executed: ExecutedTool[]): LineResponseKind {
     last.name === "add_to_cart" ||
     last.name === "remove_from_cart"
   ) {
+    if (
+      isRecord(last.result) &&
+      last.result.outcome === "AMBIGUOUS_PRODUCT"
+    ) {
+      return "TEXT";
+    }
     return "CART_SUMMARY";
   }
   if (
@@ -287,7 +355,7 @@ function nextConversationContext(
   products: Product[],
   executed: ExecutedTool[],
 ): LineConversationContext {
-  const last = executed.at(-1);
+  const last = lastSignificantTool(executed);
   if (!last) {
     return {
       ...current,
@@ -308,6 +376,16 @@ function nextConversationContext(
   }
 
   if (last.name === "add_to_cart" || last.name === "remove_from_cart") {
+    if (
+      isRecord(last.result) &&
+      last.result.outcome === "AMBIGUOUS_PRODUCT"
+    ) {
+      return {
+        ...current,
+        lastIntent: "CART_UPDATE",
+        pendingAction: "AWAITING_PRODUCT",
+      };
+    }
     const sku = isRecord(last.result) && typeof last.result.sku === "string"
       ? last.result.sku
       : null;
@@ -463,7 +541,12 @@ async function answerLineCommerceQuestion(
 
       let result: unknown;
       try {
-        result = await tool.execute(call.arguments);
+        result = ambiguousMutationResult(
+          question,
+          context.conversation,
+          [...productsById.values()],
+          call,
+        ) ?? await tool.execute(call.arguments);
       } catch (error) {
         if (
           error instanceof SearchToolArgumentsError ||

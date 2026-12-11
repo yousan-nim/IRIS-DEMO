@@ -310,6 +310,68 @@ test("LINE commerce suppresses product cards after an internal search and cart m
   assert.deepEqual(result.contextUpdate.lastProductSkus, ["IRIS-WATER-001"]);
 });
 
+test("LINE commerce keeps a cart response when a search happens after the mutation", async () => {
+  const responses = [
+    toolCallResponse(
+      "resp_add",
+      "call_add",
+      JSON.stringify({ sku: "IRIS-WATER-001", quantityCartons: 2 }),
+      "add_to_cart",
+    ),
+    toolCallResponse(
+      "resp_search",
+      "call_search",
+      JSON.stringify({
+        query: "น้ำแร่",
+        maxPriceThb: null,
+        inStockOnly: true,
+        limit: 5,
+      }),
+    ),
+    finalResponse("resp_final", "เพิ่มน้ำแร่ 2 ลังแล้วครับ"),
+  ];
+  const llm = createLlm({
+    model: "test-model",
+    createResponse: async () => {
+      const response = responses.shift();
+      assert.ok(response);
+      return response;
+    },
+  });
+
+  const result = await llm.answerLineCommerceQuestion(
+    "เอาน้ำแร่สองลัง",
+    async (name) => {
+      if (name === "search_products") {
+        return { data: [databaseRow], error: null };
+      }
+      return {
+        data: [
+          {
+            outcome: "ADDED",
+            cart_id: "40000000-0000-4000-8000-000000000001",
+            sku: "IRIS-WATER-001",
+            product_name: "น้ำแร่ธรรมชาติ",
+            item_quantity_cartons: 2,
+            cart_quantity_cartons: 2,
+            cart_total_thb: 360,
+          },
+        ],
+        error: null,
+      };
+    },
+    lineContext,
+  );
+
+  assert.equal(result.responseKind, "CART_SUMMARY");
+  assert.deepEqual(result.products, []);
+  assert.deepEqual(result.contextUpdate, {
+    lastProductSkus: ["IRIS-WATER-001"],
+    lastIntent: "CART_UPDATE",
+    pendingAction: null,
+  });
+});
+
 test("LINE commerce emits product cards only when product search is the final intent", async () => {
   const responses = [
     toolCallResponse(
@@ -376,4 +438,50 @@ test("LINE commerce can ask which recent product without executing a tool", asyn
   assert.equal(result.responseKind, "TEXT");
   assert.deepEqual(result.products, []);
   assert.equal(result.contextUpdate.pendingAction, "AWAITING_PRODUCT");
+});
+
+test("LINE commerce blocks a model from guessing among multiple recent products", async () => {
+  let rpcCalls = 0;
+  const responses = [
+    toolCallResponse(
+      "resp_guessed_add",
+      "call_guessed_add",
+      JSON.stringify({ sku: "IRIS-WATER-001", quantityCartons: 2 }),
+      "add_to_cart",
+    ),
+    finalResponse("resp_clarify", "ต้องการสินค้าใดครับ ระหว่างน้ำแร่กับชาเขียว"),
+  ];
+  const llm = createLlm({
+    model: "test-model",
+    createResponse: async () => {
+      const response = responses.shift();
+      assert.ok(response);
+      return response;
+    },
+  });
+
+  const result = await llm.answerLineCommerceQuestion(
+    "เอาสองลัง",
+    async () => {
+      rpcCalls += 1;
+      return { data: [], error: null };
+    },
+    {
+      ...lineContext,
+      conversation: {
+        lastProductSkus: ["IRIS-WATER-001", "IRIS-TEA-001"],
+        lastIntent: "PRODUCT_SEARCH",
+        pendingAction: null,
+      },
+    },
+  );
+
+  assert.equal(rpcCalls, 0);
+  assert.equal(result.responseKind, "TEXT");
+  assert.deepEqual(result.products, []);
+  assert.deepEqual(result.contextUpdate, {
+    lastProductSkus: ["IRIS-WATER-001", "IRIS-TEA-001"],
+    lastIntent: "CART_UPDATE",
+    pendingAction: "AWAITING_PRODUCT",
+  });
 });
