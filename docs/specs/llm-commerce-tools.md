@@ -233,15 +233,15 @@ without printing credentials.
 
 ## Tasks
 
-- [ ] Add and verify address, context, and idempotent commerce RPC migration and
+- [x] Add and verify address, context, and idempotent commerce RPC migration and
       rollback.
-- [ ] Add strict cart, address, and checkout tool adapters with failing-first tests.
-- [ ] Refactor the factory to use an allowlisted tool registry while preserving
+- [x] Add strict cart, address, and checkout tool adapters with failing-first tests.
+- [x] Refactor the factory to use an allowlisted tool registry while preserving
       the product-only method.
-- [ ] Connect verified LINE context and explicit checkout confirmation to the
+- [x] Connect verified LINE context and explicit checkout confirmation to the
       commerce agent.
-- [ ] Migrate the configured database and run SQL behavior/security assertions.
-- [ ] Run full verification and multi-axis code review.
+- [x] Migrate the configured database and run SQL behavior/security assertions.
+- [x] Run full verification and multi-axis code review.
 
 ## Boundaries
 
