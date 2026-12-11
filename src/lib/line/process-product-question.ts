@@ -198,7 +198,10 @@ async function buildResult(
     const conversation = await dependencies.loadContext(identity);
     const answer = await dependencies.answer(event.question, dependencies.rpc, {
       ...identity,
-      checkoutConfirmed: isExplicitCheckoutConfirmation(event.question),
+      checkoutConfirmed: isExplicitCheckoutConfirmation(
+        event.question,
+        conversation.pendingAction,
+      ),
       conversation,
     });
     return {

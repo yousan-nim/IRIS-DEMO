@@ -485,3 +485,63 @@ test("LINE commerce blocks a model from guessing among multiple recent products"
     pendingAction: "AWAITING_PRODUCT",
   });
 });
+
+test("LINE commerce forces checkout after backend-confirmed user consent", async () => {
+  const requests: OpenAI.Responses.ResponseCreateParamsNonStreaming[] = [];
+  const responses = [
+    toolCallResponse("resp_checkout", "call_checkout", "{}", "checkout_cart"),
+    finalResponse("resp_final", "สร้างออเดอร์เรียบร้อยแล้วค่ะ"),
+  ];
+  const llm = createLlm({
+    model: "test-model",
+    createResponse: async (request) => {
+      requests.push(request);
+      const response = responses.shift();
+      assert.ok(response);
+      return response;
+    },
+  });
+
+  const result = await llm.answerLineCommerceQuestion(
+    "ยืนยันชำระเงิน",
+    async (name, args) => {
+      assert.equal(name, "checkout_line_cart_once");
+      assert.equal(args.p_confirmed, true);
+      return {
+        data: [
+          {
+            outcome: "CREATED",
+            order_id: "50000000-0000-4000-8000-000000000001",
+            order_number: "ORD-20261211-00000001",
+            order_total_thb: 360,
+            order_placed_at: "2026-12-11T12:00:00.000Z",
+            payment_method: "cod",
+          },
+        ],
+        error: null,
+      };
+    },
+    {
+      ...lineContext,
+      checkoutConfirmed: true,
+      conversation: {
+        ...lineContext.conversation,
+        pendingAction: "AWAITING_CHECKOUT_CONFIRMATION",
+      },
+    },
+  );
+
+  assert.deepEqual(requests[0]?.tool_choice, {
+    type: "function",
+    name: "checkout_cart",
+  });
+  assert.equal(requests[1]?.tool_choice, "auto");
+  assert.deepEqual(result.createdOrder, {
+    orderId: "50000000-0000-4000-8000-000000000001",
+    orderNumber: "ORD-20261211-00000001",
+    totalThb: 360,
+    placedAt: "2026-12-11T12:00:00.000Z",
+    paymentMethod: "cod",
+  });
+  assert.equal(result.contextUpdate.pendingAction, null);
+});

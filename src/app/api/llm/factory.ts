@@ -74,6 +74,15 @@ export type LineCommerceContext = LineCommerceServerContext & {
 export type LineCommerceAnswer = ProductQuestionAnswer & {
   responseKind: LineResponseKind;
   contextUpdate: LineConversationContext;
+  createdOrder?: LineCreatedOrder;
+};
+
+export type LineCreatedOrder = {
+  orderId: string;
+  orderNumber: string;
+  totalThb: number;
+  placedAt: string;
+  paymentMethod: "cod";
 };
 
 export type IrisLlm = {
@@ -342,6 +351,32 @@ function classifyLineResponse(executed: ExecutedTool[]): LineResponseKind {
   return "TEXT";
 }
 
+function createdOrderFromTools(
+  executed: ExecutedTool[],
+): LineCreatedOrder | undefined {
+  const last = lastSignificantTool(executed);
+  if (
+    last?.name !== "checkout_cart" ||
+    !isRecord(last.result) ||
+    last.result.outcome !== "CREATED" ||
+    typeof last.result.orderId !== "string" ||
+    typeof last.result.orderNumber !== "string" ||
+    typeof last.result.totalThb !== "number" ||
+    typeof last.result.placedAt !== "string" ||
+    last.result.paymentMethod !== "cod"
+  ) {
+    return undefined;
+  }
+
+  return {
+    orderId: last.result.orderId,
+    orderNumber: last.result.orderNumber,
+    totalThb: last.result.totalThb,
+    placedAt: last.result.placedAt,
+    paymentMethod: last.result.paymentMethod,
+  };
+}
+
 function looksLikeAmbiguousCartRequest(question: string): boolean {
   return (
     /(?:เอา|เพิ่ม|ใส่|หยิบ|ลด|เอาออก)/u.test(question) &&
@@ -480,7 +515,10 @@ async function answerLineCommerceQuestion(
         instructions: buildCommerceInstructions(context),
         input,
         tools: tools.map((tool) => tool.definition),
-        tool_choice: "auto",
+        tool_choice:
+          toolRounds === 0 && context.checkoutConfirmed
+            ? { type: "function", name: "checkout_cart" }
+            : "auto",
         parallel_tool_calls: false,
         max_output_tokens: 700,
         include: ["reasoning.encrypted_content"],
@@ -508,6 +546,7 @@ async function answerLineCommerceQuestion(
         model,
         toolCalls,
         responseKind,
+        createdOrder: createdOrderFromTools(executed),
         contextUpdate: nextConversationContext(
           question,
           context.conversation,
