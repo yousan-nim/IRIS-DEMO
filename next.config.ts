@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  serverExternalPackages: ["@expo-google-fonts/noto-sans-thai"],
   experimental: {
     agentUpgrade: false,
   },
