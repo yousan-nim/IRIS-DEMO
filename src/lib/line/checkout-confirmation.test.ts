@@ -7,9 +7,11 @@ test("checkout confirmation accepts only explicit current-message commands", () 
     "จ่ายตัง",
     "จ่ายเงินเลย",
     "ชำระเงินเลย",
+    "ชำระเงินได้เลย",
     "ยืนยันชำระเงิน",
     "ยืนยันสั่งซื้อ",
     "ยืนยันการสั่งซื้อ",
+    "ยืนยันคำสั่งซื้อ",
     "สั่งซื้อเลย",
     "ยืนยันออเดอร์",
   ]) {
@@ -20,6 +22,9 @@ test("checkout confirmation accepts only explicit current-message commands", () 
     "อยากจ่ายตังต้องทำยังไง",
     "ขอดูยอดก่อนจ่าย",
     "ยังไม่ยืนยัน",
+    "ยังไม่ยืนยันคำสั่งซื้อ",
+    "ขอแก้ตะกร้าก่อน",
+    "ยกเลิก",
     "เช็คราคา",
     "",
   ]) {
@@ -27,8 +32,14 @@ test("checkout confirmation accepts only explicit current-message commands", () 
   }
 });
 
-test("short and mistyped confirmations require a pending checkout", () => {
-  for (const phrase of ["ยืนยัน", "ยืนยังสั่งซื้อ"]) {
+test("contextual confirmations require a pending checkout", () => {
+  for (const phrase of [
+    "ยืนยัน",
+    "ยืนยังสั่งซื้อ",
+    "ยืนยันอีกครั้ง",
+    "เก็บเงินปลายทาง",
+    "สรุปเลย",
+  ]) {
     assert.equal(isExplicitCheckoutConfirmation(phrase), false, phrase);
     assert.equal(
       isExplicitCheckoutConfirmation(

@@ -461,7 +461,7 @@ test("worker derives checkout confirmation from the current message", async () =
   let checkoutConfirmed: boolean | undefined;
 
   await processLineProductQuestion(
-    { ...event, question: "ยืนยันสั่งซื้อ" },
+    { ...event, question: "ยืนยันคำสั่งซื้อ" },
     dependencies({
       answer: async (_question, _rpc, context) => {
         checkoutConfirmed = context.checkoutConfirmed;

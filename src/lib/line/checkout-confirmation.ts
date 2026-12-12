@@ -6,7 +6,7 @@ export function isExplicitCheckoutConfirmation(
 ): boolean {
   const normalized = question.trim().replace(/\s+/gu, " ");
   if (
-    /^(?:จ่าย(?:ตัง(?:ค์)?|เงิน)(?:เลย)?|ชำระเงิน(?:เลย)?|ยืนยันชำระเงิน|ยืนยัน(?:การ)?สั่งซื้อ|สั่งซื้อเลย|ยืนยันออเดอร์)$/u.test(
+    /^(?:จ่าย(?:ตัง(?:ค์)?|เงิน)(?:ได้เลย|เลย)?|ชำระเงิน(?:ได้เลย|เลย)?|ยืนยันชำระเงิน|ยืนยัน(?:การ|คำ)?สั่งซื้อ|สั่งซื้อเลย|ยืนยันออเดอร์)$/u.test(
       normalized,
     )
   ) {
@@ -15,6 +15,8 @@ export function isExplicitCheckoutConfirmation(
 
   return (
     pendingAction === "AWAITING_CHECKOUT_CONFIRMATION" &&
-    /^(?:ยืนยัน|ยืนยังสั่งซื้อ)$/u.test(normalized)
+    /^(?:ยืนยัน(?:อีกครั้ง)?|ยืนยังสั่งซื้อ|เก็บเงินปลายทาง|สรุปเลย)$/u.test(
+      normalized,
+    )
   );
 }
