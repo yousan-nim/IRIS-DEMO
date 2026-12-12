@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import {
   PDFDocument,
@@ -30,11 +29,10 @@ type EmbeddedFonts = {
   semiBold: PDFFont;
 };
 
-const moduleRequire = createRequire(import.meta.url);
-
 export async function loadQuotationFonts(): Promise<QuotationFonts> {
-  const packageRoot = dirname(
-    moduleRequire.resolve("@expo-google-fonts/noto-sans-thai/package.json"),
+  const packageRoot = join(
+    process.cwd(),
+    "node_modules/@expo-google-fonts/noto-sans-thai",
   );
   const [regular, semiBold] = await Promise.all([
     readFile(join(packageRoot, "400Regular", "NotoSansThai_400Regular.ttf")),
