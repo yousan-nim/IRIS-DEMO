@@ -3,6 +3,7 @@ import type {
   LiffCheckoutResult,
 } from "./checkout.ts";
 import { authenticatedLineUser } from "./request-session.ts";
+import type { LiffShippingAddress } from "./shipping-address.ts";
 
 const MAX_CHECKOUT_BODY_BYTES = 8 * 1_024;
 const UUID_PATTERN =
@@ -29,6 +30,10 @@ export type LiffCheckoutHandlerDependencies = {
     lineUserId: string,
     input: LiffCheckoutInput,
   ) => Promise<LiffCheckoutResult>;
+  saveShippingAddress: (
+    lineUserId: string,
+    address: LiffShippingAddress,
+  ) => Promise<LiffShippingAddress>;
 };
 
 function apiError(status: number, code: string, message: string): Response {
@@ -202,6 +207,25 @@ export async function handleCreateLineOrderRequest(
   }
   if (result.outcome !== "CREATED") {
     return apiError(500, "ORDER_CREATE_FAILED", "ไม่สามารถสร้างคำสั่งซื้อได้");
+  }
+
+  try {
+    await dependencies.saveShippingAddress(lineUserId, {
+      recipientName: checkout.recipientName,
+      phone: checkout.phone,
+      addressLine1: checkout.addressLine1,
+      addressLine2: checkout.addressLine2,
+      subdistrict: checkout.subdistrict,
+      district: checkout.district,
+      province: checkout.province,
+      postalCode: checkout.postalCode,
+    });
+  } catch {
+    return apiError(
+      500,
+      "ADDRESS_SYNC_FAILED",
+      "สร้างออเดอร์แล้ว แต่ยังบันทึกที่อยู่ล่าสุดไม่สำเร็จ กรุณาลองอีกครั้ง",
+    );
   }
 
   return Response.json(

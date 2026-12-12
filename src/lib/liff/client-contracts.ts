@@ -1,5 +1,6 @@
 import type { LiffCart, LiffCartItem } from "./cart.ts";
 import type { LiffPlacedOrder } from "./checkout.ts";
+import type { LiffShippingAddress } from "./shipping-address.ts";
 import type {
   ProductCatalog,
   ProductCatalogProduct,
@@ -17,6 +18,45 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function boundedText(value: unknown, maximumLength: number): value is string {
+  return (
+    typeof value === "string" &&
+    value === value.trim() &&
+    value.length >= 1 &&
+    value.length <= maximumLength
+  );
+}
+
+export function parseShippingAddressApiResponse(
+  value: unknown,
+): LiffShippingAddress | null {
+  if (!isRecord(value) || !isRecord(value.data)) {
+    throw new Error("Invalid shipping address response.");
+  }
+  const address = value.data.address;
+  if (address === null) {
+    return null;
+  }
+  if (
+    !isRecord(address) ||
+    Object.keys(address).length !== 8 ||
+    !boundedText(address.recipientName, 120) ||
+    typeof address.phone !== "string" ||
+    address.phone !== address.phone.trim() ||
+    !/^[0-9+() -]{8,32}$/.test(address.phone) ||
+    !boundedText(address.addressLine1, 250) ||
+    !(address.addressLine2 === null || boundedText(address.addressLine2, 250)) ||
+    !boundedText(address.subdistrict, 120) ||
+    !boundedText(address.district, 120) ||
+    !boundedText(address.province, 120) ||
+    typeof address.postalCode !== "string" ||
+    !/^[0-9]{5}$/.test(address.postalCode)
+  ) {
+    throw new Error("Invalid shipping address response.");
+  }
+  return address as LiffShippingAddress;
 }
 
 function parseItem(value: unknown): LiffCartItem {

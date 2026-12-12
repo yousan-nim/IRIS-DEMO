@@ -12,6 +12,7 @@ export async function POST(request: Request): Promise<Response> {
       readSession: dependencies.readSession,
       allowRequest: (lineUserId) => checkoutRateLimiter.consume(lineUserId),
       createOrder: dependencies.createOrder,
+      saveShippingAddress: dependencies.saveShippingAddress,
     });
   } catch {
     return Response.json(

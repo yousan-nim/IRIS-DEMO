@@ -5,7 +5,54 @@ import {
   parseLiffApiError,
   parsePlacedOrderApiResponse,
   parseProductCatalogApiResponse,
+  parseShippingAddressApiResponse,
 } from "./client-contracts.ts";
+
+test("parseShippingAddressApiResponse accepts a saved or missing LINE address", () => {
+  const address = {
+    recipientName: "สมชาย ใจดี",
+    phone: "0812345678",
+    addressLine1: "99 ถนนสุขุมวิท",
+    addressLine2: null,
+    subdistrict: "คลองเตย",
+    district: "คลองเตย",
+    province: "กรุงเทพมหานคร",
+    postalCode: "10110",
+  };
+
+  assert.deepEqual(
+    parseShippingAddressApiResponse({ data: { address } }),
+    address,
+  );
+  assert.equal(
+    parseShippingAddressApiResponse({ data: { address: null } }),
+    null,
+  );
+});
+
+test("parseShippingAddressApiResponse rejects malformed personal data", () => {
+  for (const value of [
+    null,
+    { data: {} },
+    { data: { address: { recipientName: "Incomplete" } } },
+    {
+      data: {
+        address: {
+          recipientName: "สมชาย ใจดี",
+          phone: "<script>",
+          addressLine1: "99 ถนนสุขุมวิท",
+          addressLine2: null,
+          subdistrict: "คลองเตย",
+          district: "คลองเตย",
+          province: "กรุงเทพมหานคร",
+          postalCode: "10110",
+        },
+      },
+    },
+  ]) {
+    assert.throws(() => parseShippingAddressApiResponse(value));
+  }
+});
 
 test("parseCartApiResponse accepts the documented cart envelope", () => {
   assert.deepEqual(

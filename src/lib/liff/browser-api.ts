@@ -3,11 +3,13 @@
 import type { LiffCart } from "./cart.ts";
 import type { LiffCheckoutInput, LiffPlacedOrder } from "./checkout.ts";
 import type { ProductCatalog } from "./product-catalog.ts";
+import type { LiffShippingAddress } from "./shipping-address.ts";
 import {
   parseCartApiResponse,
   parseLiffApiError,
   parsePlacedOrderApiResponse,
   parseProductCatalogApiResponse,
+  parseShippingAddressApiResponse,
 } from "./client-contracts.ts";
 
 export async function responseJson(response: Response): Promise<unknown> {
@@ -36,6 +38,18 @@ export async function loadLiffCart(): Promise<LiffCart> {
     throw await publicApiError(response, "ไม่สามารถโหลดตะกร้าได้");
   }
   return parseCartApiResponse(await responseJson(response));
+}
+
+export async function loadLiffShippingAddress(): Promise<LiffShippingAddress | null> {
+  const response = await fetch("/api/v1/shipping-address", {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw await publicApiError(response, "ไม่สามารถโหลดที่อยู่จัดส่งได้");
+  }
+  return parseShippingAddressApiResponse(await responseJson(response));
 }
 
 export async function loadLiffProductCatalog(): Promise<ProductCatalog> {

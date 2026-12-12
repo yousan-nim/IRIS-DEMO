@@ -8,6 +8,7 @@ import {
   handleCreateLineOrderRequest,
   type LiffCheckoutHandlerDependencies,
 } from "./checkout-handler.ts";
+import type { LiffShippingAddress } from "./shipping-address.ts";
 
 const origin = "https://iris.yousan-nim.com";
 const lineUserId = "U77777777777777777777777777777777";
@@ -67,6 +68,7 @@ function dependencies(
     readSession: () => lineUserId,
     allowRequest: () => true,
     createOrder: async () => created,
+    saveShippingAddress: async (_userId, address) => address,
     ...overrides,
   };
 }
@@ -80,6 +82,7 @@ test("checkout creates an order for the signed LINE owner with normalized PII", 
   let sessionToken = "";
   let capturedUser = "";
   let capturedInput: LiffCheckoutInput | null = null;
+  let savedAddress: LiffShippingAddress | null = null;
   const response = await handleCreateLineOrderRequest(
     request(validBody, { cookie: "iris_line_session=signed-session" }),
     dependencies({
@@ -91,6 +94,11 @@ test("checkout creates an order for the signed LINE owner with normalized PII", 
         capturedUser = userId;
         capturedInput = input;
         return created;
+      },
+      saveShippingAddress: async (userId, address) => {
+        assert.equal(userId, lineUserId);
+        savedAddress = address;
+        return address;
       },
     }),
   );
@@ -111,7 +119,39 @@ test("checkout creates an order for the signed LINE owner with normalized PII", 
     postalCode: "10110",
     notes: "โทรก่อนจัดส่ง",
   });
+  assert.deepEqual(savedAddress, {
+    recipientName: "สมชาย ใจดี",
+    phone: "0812345678",
+    addressLine1: "99 ถนนสุขุมวิท",
+    addressLine2: null,
+    subdistrict: "คลองเตย",
+    district: "คลองเตย",
+    province: "กรุงเทพมหานคร",
+    postalCode: "10110",
+  });
   assert.deepEqual(await response.json(), { data: created.order });
+});
+
+test("checkout returns a retryable failure when address sync fails after order creation", async () => {
+  let createCalls = 0;
+  const response = await handleCreateLineOrderRequest(
+    request(validBody, { cookie: "iris_line_session=signed-session" }),
+    dependencies({
+      createOrder: async () => {
+        createCalls += 1;
+        return created;
+      },
+      saveShippingAddress: async () => {
+        throw new Error("private sync detail");
+      },
+    }),
+  );
+
+  const body = await response.text();
+  assert.equal(createCalls, 1);
+  assert.equal(response.status, 500);
+  assert.match(body, /ADDRESS_SYNC_FAILED/);
+  assert.doesNotMatch(body, /private sync detail/);
 });
 
 test("checkout rejects cross-origin and unsigned requests", async () => {

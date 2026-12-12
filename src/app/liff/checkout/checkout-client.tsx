@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { LiffCart } from "@/lib/liff/cart.ts";
 import type { LiffPlacedOrder } from "@/lib/liff/checkout.ts";
+import type { LiffShippingAddress } from "@/lib/liff/shipping-address.ts";
 import {
   loadLiffCart,
+  loadLiffShippingAddress,
   submitLiffCheckout,
 } from "@/lib/liff/browser-api.ts";
 import {
@@ -28,6 +30,9 @@ function createRequestId(): string {
 export function CheckoutClient({ liffId }: { liffId: string }) {
   const router = useRouter();
   const [cart, setCart] = useState<LiffCart | null>(null);
+  const [shippingAddress, setShippingAddress] = useState<
+    LiffShippingAddress | null | undefined
+  >(undefined);
   const [order, setOrder] = useState<LiffPlacedOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -40,6 +45,7 @@ export function CheckoutClient({ liffId }: { liffId: string }) {
 
     async function start() {
       setCart(null);
+      setShippingAddress(undefined);
       setError(null);
       setNotice(null);
       try {
@@ -47,9 +53,13 @@ export function CheckoutClient({ liffId }: { liffId: string }) {
         if (!liff) {
           return;
         }
-        const nextCart = await loadLiffCart();
+        const [nextCart, nextAddress] = await Promise.all([
+          loadLiffCart(),
+          loadLiffShippingAddress(),
+        ]);
         if (active) {
           setCart(nextCart);
+          setShippingAddress(nextAddress);
         }
       } catch (reason) {
         if (active) {
@@ -123,7 +133,7 @@ export function CheckoutClient({ liffId }: { liffId: string }) {
     );
   }
 
-  if (!cart) {
+  if (!cart || shippingAddress === undefined) {
     return <CheckoutLoading />;
   }
 
@@ -147,7 +157,13 @@ export function CheckoutClient({ liffId }: { liffId: string }) {
         <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em]">ชำระเงิน</h1>
         <p className="mt-1 text-xs text-[var(--muted)]">ตรวจสอบสินค้าและกรอกที่อยู่จัดส่ง</p>
       </header>
-      <CheckoutForm cart={cart} isSubmitting={isSubmitting} notice={notice} onSubmit={(values) => void placeOrder(values)} />
+      <CheckoutForm
+        cart={cart}
+        initialAddress={shippingAddress}
+        isSubmitting={isSubmitting}
+        notice={notice}
+        onSubmit={(values) => void placeOrder(values)}
+      />
     </main>
   );
 }

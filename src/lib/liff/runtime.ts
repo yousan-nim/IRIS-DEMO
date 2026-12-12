@@ -10,6 +10,11 @@ import { verifyLineIdToken } from "./line-auth.ts";
 import { getProductCatalog } from "./product-catalog.ts";
 import type { LiffRuntimeConfig } from "./runtime-config.ts";
 import { createLineSession, readLineSession } from "./session.ts";
+import {
+  getLineShippingAddress,
+  saveLineShippingAddress,
+  type LiffShippingAddress,
+} from "./shipping-address.ts";
 
 export function createLiffRuntime(config: LiffRuntimeConfig) {
   const supabase = createClient(config.supabaseUrl, config.supabaseSecretKey, {
@@ -29,6 +34,12 @@ export function createLiffRuntime(config: LiffRuntimeConfig) {
       createLineSession(lineUserId, config.sessionSecret),
     readSession: (token: string) => readLineSession(token, config.sessionSecret),
     getCart: (lineUserId: string) => getLineCart(rpc, lineUserId),
+    getShippingAddress: (lineUserId: string) =>
+      getLineShippingAddress(rpc, lineUserId),
+    saveShippingAddress: (
+      lineUserId: string,
+      address: LiffShippingAddress,
+    ) => saveLineShippingAddress(rpc, lineUserId, address),
     setQuantity: (input: {
       lineUserId: string;
       sku: string;

@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import type { LiffCart } from "@/lib/liff/cart.ts";
 import type { LiffCheckoutInput } from "@/lib/liff/checkout.ts";
+import type { LiffShippingAddress } from "@/lib/liff/shipping-address.ts";
 
 export type CheckoutFormValues = Omit<LiffCheckoutInput, "requestId">;
 
@@ -18,6 +19,7 @@ function field(form: FormData, name: string): string {
 
 type CheckoutFormProps = {
   cart: LiffCart;
+  initialAddress: LiffShippingAddress | null;
   isSubmitting: boolean;
   notice: string | null;
   onSubmit: (values: CheckoutFormValues) => void;
@@ -25,6 +27,7 @@ type CheckoutFormProps = {
 
 export function CheckoutForm({
   cart,
+  initialAddress,
   isSubmitting,
   notice,
   onSubmit,
@@ -73,18 +76,23 @@ export function CheckoutForm({
 
       <fieldset disabled={isSubmitting} className="border-0 px-5 py-6 disabled:opacity-70">
         <legend className="px-0 text-lg font-semibold">ที่อยู่จัดส่ง</legend>
+        {initialAddress ? (
+          <p className="mt-2 text-xs text-[var(--muted)]">
+            เติมข้อมูลจากที่อยู่ล่าสุดในแชต LINE แล้ว กรุณาตรวจสอบก่อนยืนยัน
+          </p>
+        ) : null}
         <div className="mt-4 space-y-4">
-          <TextField id="recipientName" label="ชื่อผู้รับ" autoComplete="name" maxLength={120} required />
-          <TextField id="phone" label="เบอร์โทรศัพท์" autoComplete="tel" inputMode="tel" maxLength={32} pattern="[0-9+() -]{8,32}" required />
-          <TextField id="addressLine1" label="ที่อยู่" autoComplete="address-line1" maxLength={250} placeholder="บ้านเลขที่ อาคาร ถนน" required />
-          <TextField id="addressLine2" label="รายละเอียดเพิ่มเติม (ถ้ามี)" autoComplete="address-line2" maxLength={250} placeholder="ชั้น ห้อง หมู่บ้าน" />
+          <TextField id="recipientName" label="ชื่อผู้รับ" autoComplete="name" maxLength={120} defaultValue={initialAddress?.recipientName ?? ""} required />
+          <TextField id="phone" label="เบอร์โทรศัพท์" autoComplete="tel" inputMode="tel" maxLength={32} pattern="[0-9+() -]{8,32}" defaultValue={initialAddress?.phone ?? ""} required />
+          <TextField id="addressLine1" label="ที่อยู่" autoComplete="address-line1" maxLength={250} placeholder="บ้านเลขที่ อาคาร ถนน" defaultValue={initialAddress?.addressLine1 ?? ""} required />
+          <TextField id="addressLine2" label="รายละเอียดเพิ่มเติม (ถ้ามี)" autoComplete="address-line2" maxLength={250} placeholder="ชั้น ห้อง หมู่บ้าน" defaultValue={initialAddress?.addressLine2 ?? ""} />
           <div className="grid grid-cols-2 gap-3">
-            <TextField id="subdistrict" label="แขวง/ตำบล" autoComplete="address-level4" maxLength={120} required />
-            <TextField id="district" label="เขต/อำเภอ" autoComplete="address-level3" maxLength={120} required />
+            <TextField id="subdistrict" label="แขวง/ตำบล" autoComplete="address-level4" maxLength={120} defaultValue={initialAddress?.subdistrict ?? ""} required />
+            <TextField id="district" label="เขต/อำเภอ" autoComplete="address-level3" maxLength={120} defaultValue={initialAddress?.district ?? ""} required />
           </div>
           <div className="grid grid-cols-[1fr_7.5rem] gap-3">
-            <TextField id="province" label="จังหวัด" autoComplete="address-level1" maxLength={120} required />
-            <TextField id="postalCode" label="รหัสไปรษณีย์" autoComplete="postal-code" inputMode="numeric" maxLength={5} pattern="[0-9]{5}" required />
+            <TextField id="province" label="จังหวัด" autoComplete="address-level1" maxLength={120} defaultValue={initialAddress?.province ?? ""} required />
+            <TextField id="postalCode" label="รหัสไปรษณีย์" autoComplete="postal-code" inputMode="numeric" maxLength={5} pattern="[0-9]{5}" defaultValue={initialAddress?.postalCode ?? ""} required />
           </div>
           <label htmlFor="notes" className="block text-sm font-medium">
             หมายเหตุ (ถ้ามี)
@@ -133,6 +141,7 @@ type TextFieldProps = {
   placeholder?: string;
   inputMode?: "text" | "tel" | "numeric";
   pattern?: string;
+  defaultValue?: string;
 };
 
 function TextField({ id, label, ...input }: TextFieldProps) {
